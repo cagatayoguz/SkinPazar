@@ -1,0 +1,74 @@
+@using Microsoft.AspNetCore.Identity
+@using SkinPazar.Web.Services
+@inject UserManager<AppUser> Users
+@inject AccountService Account
+@{
+    var section = ViewContext.RouteData.Values["controller"] as string;
+    string? Current(string controller) => section == controller ? "page" : null;
+    var userId = Users.GetUserId(User);
+    var balance = userId is null ? 0 : await Account.GetBalanceAsync(userId);
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#13151d" />
+    <title>@ViewData["Title"] | Kasa</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#content">İçeriğe atla</a>
+    <header class="site-header">
+        <div class="header-inner shell">
+            <a asp-controller="Market" asp-action="Index" class="brand" aria-label="Kasa ana sayfa">
+                <span class="brand-mark" aria-hidden="true"><span></span></span>
+                KASA<span class="brand-period">.</span>
+            </a>
+            <nav class="nav-links" aria-label="Ana menü">
+                <a asp-controller="Market" asp-action="Index" aria-current="@Current("Market")">Pazar</a>
+                <a asp-controller="Inventory" asp-action="Index" aria-current="@Current("Inventory")">Envanterim</a>
+                <a asp-controller="Trades" asp-action="Index" aria-current="@Current("Trades")">Takaslar</a>
+                <a asp-controller="History" asp-action="Index" aria-current="@Current("History")">İşlem Geçmişi</a>
+                @if (User.IsInRole(Roles.Admin))
+                {
+                    <a asp-controller="Admin" asp-action="Index" aria-current="@Current("Admin")">Yönetim</a>
+                }
+            </nav>
+            <div class="account-links">
+                @if (userId is not null)
+                {
+                    <a asp-controller="History" asp-action="Index" class="wallet" aria-label="Sanal bakiye @Ui.Money(balance) KP">
+                        <span class="coin" aria-hidden="true">K</span>
+                        <span><small>Sanal bakiye</small><strong>@Ui.Money(balance) <abbr title="Kasa Puanı">KP</abbr></strong></span>
+                    </a>
+                    <form asp-controller="Account" asp-action="Logout" method="post">
+                        <button class="button subtle" type="submit">Çıkış yap</button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Login" class="button subtle">Giriş yap</a>
+                    <a asp-controller="Account" asp-action="Register" class="button primary">Kayıt ol</a>
+                }
+            </div>
+        </div>
+    </header>
+    <main id="content" class="shell content">
+        @if (TempData["Success"] is string success)
+        {
+            <div class="feedback success" role="status">@success</div>
+        }
+        @if (TempData["Error"] is string error)
+        {
+            <div class="feedback error" role="alert">@error</div>
+        }
+        @RenderBody()
+    </main>
+    <footer class="site-footer shell">
+        <span>Kasa · BMT-311 Veritabanı Yönetim Sistemleri</span>
+        <span>KP · Kasa Puanı (sanal bakiye)</span>
+    </footer>
+</body>
+</html>

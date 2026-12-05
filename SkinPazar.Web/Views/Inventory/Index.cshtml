@@ -1,0 +1,54 @@
+@using System.Globalization
+@model IReadOnlyList<InventoryRow>
+@{
+    ViewData["Title"] = "Envanterim";
+}
+<div class="page-heading">
+    <h1>Envanterim</h1>
+    <p>@Model.Count eşya · @Model.Count(row => row.Listing is not null) aktif ilan</p>
+</div>
+@if (Model.Count == 0)
+{
+    <div class="empty">
+        <h2>Envanteriniz boş</h2>
+        <a asp-controller="Market" asp-action="Index" class="button primary">Pazarı incele</a>
+    </div>
+}
+<div class="card-grid inventory-grid">
+    @foreach (var row in Model)
+    {
+        var skin = row.Item.Skin;
+        <article class="item-card">
+            <partial name="_ItemArt" model="skin" />
+            <div class="card-info">
+                <span class="category-label">@skin.Category.Name <span>·</span> #@row.Item.Id</span>
+                <h2>@skin.Name</h2>
+                <partial name="_Wear" model="row.Item.Wear" />
+                @if (row.Listing is { } listing)
+                {
+                    <form asp-action="Edit" asp-route-listingId="@listing.Id" method="post" class="listing-form">
+                        <label for="edit-@listing.Id">İlan fiyatı (KP)</label>
+                        <div class="inline-fields">
+                            <input id="edit-@listing.Id" name="price" value="@listing.Price.ToString("0.00", CultureInfo.CurrentCulture)"
+                                   inputmode="decimal" required />
+                            <button type="submit" class="button secondary">Güncelle</button>
+                        </div>
+                    </form>
+                    <form asp-action="Remove" asp-route-listingId="@listing.Id" method="post">
+                        <button type="submit" class="button danger full-width">İlanı kaldır</button>
+                    </form>
+                }
+                else
+                {
+                    <form asp-action="List" asp-route-itemId="@row.Item.Id" method="post" class="listing-form">
+                        <label for="price-@row.Item.Id">İlan fiyatı (KP)</label>
+                        <div class="inline-fields">
+                            <input id="price-@row.Item.Id" name="price" placeholder="Örn. 150,00" inputmode="decimal" required />
+                            <button type="submit" class="button primary">İlana koy</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </article>
+    }
+</div>

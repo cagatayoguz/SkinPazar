@@ -1,0 +1,127 @@
+@using System.Globalization
+@using System.Security.Claims
+@model MarketPage
+@{
+    ViewData["Title"] = "Skin Pazarı";
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
+<section class="market-hero">
+    <div class="hero-copy">
+        <h1>Skin Pazarı</h1>
+        <p>Koleksiyonuna yeni bir parça ekle. İlanları fiyat ve aşınmaya göre keşfet.</p>
+        <a class="hero-link" href="#sonuclar">İlanları incele <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="hero-visual art-violet" aria-hidden="true">
+        <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
+        <span class="orbit orbit-three"></span><span class="art-sprite"></span>
+    </div>
+</section>
+
+<div class="market-layout">
+    <aside class="filter-panel panel" aria-label="Pazar filtreleri">
+        <div class="filter-heading">
+            <h2>Filtreler</h2>
+            <a asp-action="Index" class="text-link">Temizle</a>
+        </div>
+        <form asp-action="Index" method="get" id="pazar-filtre" class="stack">
+            <div class="field">
+                <label asp-for="Filter.Query">Skin adı</label>
+                <div class="search-field"><span class="search-icon" aria-hidden="true"></span>
+                    <input asp-for="Filter.Query" type="search" placeholder="Örn. Nebula" />
+                </div>
+            </div>
+            <div class="field">
+                <label asp-for="Filter.CategoryId">Kategori</label>
+                <select asp-for="Filter.CategoryId">
+                    <option value="">Tüm kategoriler</option>
+                    @foreach (var category in Model.Categories)
+                    {
+                        <option value="@category.Id">@category.Name</option>
+                    }
+                </select>
+            </div>
+            <fieldset>
+                <legend>Fiyat <span class="muted">(KP)</span></legend>
+                <div class="split-fields">
+                    <div class="field">
+                        <label asp-for="Filter.MinPrice">En az</label>
+                        <input asp-for="Filter.MinPrice" type="text" inputmode="decimal" placeholder="0" />
+                    </div>
+                    <div class="field">
+                        <label asp-for="Filter.MaxPrice">En çok</label>
+                        <input asp-for="Filter.MaxPrice" type="text" inputmode="decimal" placeholder="Sınırsız" />
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Aşınma <span class="muted">(float)</span></legend>
+                <div class="filter-scale" aria-hidden="true"></div>
+                <div class="split-fields">
+                    <div class="field">
+                        <label asp-for="Filter.MinWear">En az</label>
+                        <input asp-for="Filter.MinWear" type="text" inputmode="decimal" placeholder="0" />
+                    </div>
+                    <div class="field">
+                        <label asp-for="Filter.MaxWear">En çok</label>
+                        <input asp-for="Filter.MaxWear" type="text" inputmode="decimal" placeholder="1" />
+                    </div>
+                </div>
+            </fieldset>
+            <button class="button primary" type="submit">Filtreleri uygula</button>
+        </form>
+    </aside>
+    <section id="sonuclar" aria-labelledby="result-title">
+        <div class="result-bar">
+            <div><h2 id="result-title">Aktif ilanlar</h2><p>@Model.Listings.Count ilan</p></div>
+            <div class="sort-field">
+                <label asp-for="Filter.Sort">Sırala</label>
+                <select asp-for="Filter.Sort" form="pazar-filtre" data-auto-submit>
+                    <option value="newest">En yeniler</option>
+                    <option value="price-asc">En düşük fiyat</option>
+                    <option value="price-desc">En yüksek fiyat</option>
+                </select>
+            </div>
+        </div>
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        @if (Model.Listings.Count == 0)
+        {
+            <div class="empty"><h3>İlan bulunamadı</h3><p>Aramayı genişletmek için filtreleri değiştirebilirsiniz.</p>
+                <a asp-action="Index" class="button secondary">Filtreleri temizle</a>
+            </div>
+        }
+        <div class="card-grid">
+            @foreach (var listing in Model.Listings)
+            {
+                var skin = listing.Item.Skin;
+                <article class="item-card">
+                    <partial name="_ItemArt" model="skin" />
+                    <div class="card-info">
+                        <span class="category-label">@skin.Category.Name</span>
+                        <h3>@skin.Name</h3>
+                        <partial name="_Wear" model="listing.Item.Wear" />
+                        <div class="card-bottom">
+                            <strong class="price">@Ui.Money(listing.Price) <span>KP</span></strong>
+                            @if (userId == listing.SellerId)
+                            {
+                                <a asp-controller="Inventory" asp-action="Index" class="button quiet">Senin ilanın</a>
+                            }
+                            else if (userId is null)
+                            {
+                                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/pazar"
+                                   class="button market-action">Satın al <span aria-hidden="true">↗</span></a>
+                            }
+                            else
+                            {
+                                <form asp-action="Buy" asp-route-id="@listing.Id" method="post"
+                                      data-confirm="@($"{skin.Name} için {Ui.Money(listing.Price)} KP ödemeyi onaylıyor musunuz?")">
+                                    <input type="hidden" name="displayedPrice" value="@listing.Price.ToString(CultureInfo.InvariantCulture)" />
+                                    <button type="submit" class="button market-action">Satın al <span aria-hidden="true">↗</span></button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+</div>

@@ -1,0 +1,39 @@
+@model SkinForm
+@{
+    var id = ViewData["Id"] as int?;
+    var categories = (IReadOnlyList<Category>)ViewData["Categories"]!;
+    ViewData["Title"] = id.HasValue ? "Skin kaydını düzenle" : "Skin ekle";
+}
+<section class="editor panel">
+    <a asp-action="Index" class="text-link back-link">← Yönetime dön</a>
+    <h1>@ViewData["Title"]</h1>
+    @if (categories.Count == 0)
+    {
+        <p>Skin eklemek için <a asp-action="CategoryEdit" class="text-link">bir kategori oluşturun</a>.</p>
+    }
+    <form asp-action="SkinEdit" asp-route-id="@id" method="post" class="stack">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="field"><label asp-for="Name">Skin adı</label><input asp-for="Name" maxlength="80" required /></div>
+        <div class="field">
+            <label asp-for="CategoryId">Kategori</label>
+            <select asp-for="CategoryId" required>
+                <option value="">Kategori seçin</option>
+                @foreach (var category in categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label asp-for="ImageKey">Demo görseli</label>
+            <select asp-for="ImageKey" required>
+                <option value="">Görsel seçin</option>
+                @foreach (var art in Ui.Images)
+                {
+                    <option value="@art.Key">@art.Value</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="button primary" disabled="@(categories.Count == 0)">Kaydet</button>
+    </form>
+</section>

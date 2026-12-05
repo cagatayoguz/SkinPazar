@@ -1,0 +1,102 @@
+@model TradesPage
+@{
+    ViewData["Title"] = "Takaslar";
+    var partnerSelected = Model.Partners.Any(partner => partner.Id == Model.Form.RecipientId);
+}
+<div class="page-heading">
+    <h1>Takaslar</h1>
+    <p>İlanda olmayan iki eşyayı birebir takas edin.</p>
+</div>
+<div class="trade-layout">
+    <section class="panel section-panel">
+        <h2>Yeni teklif</h2>
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        @if (Model.OwnItems.Count == 0 || Model.Partners.Count == 0)
+        {
+            <p class="muted">Teklif oluşturmak için kendi envanterinizde ve başka bir oyuncuda boştaki bir eşya bulunmalı.</p>
+        }
+        else
+        {
+            <form asp-action="Index" method="get" class="stack">
+                <div class="field">
+                    <label for="recipientId">Takas ortağı</label>
+                    <select id="recipientId" name="recipientId" required>
+                        <option value="">Oyuncu seçin</option>
+                        @foreach (var partner in Model.Partners)
+                        {
+                            <option value="@partner.Id" selected="@(partner.Id == Model.Form.RecipientId)">@partner.Name</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="button secondary">Envanteri göster</button>
+            </form>
+            @if (partnerSelected)
+            {
+                <form asp-action="Send" method="post" class="stack separated">
+                    <input asp-for="Form.RecipientId" type="hidden" />
+                    <div class="field">
+                        <label asp-for="Form.OfferedItemId">Vereceğin eşya</label>
+                        <select asp-for="Form.OfferedItemId" required>
+                            <option value="">Eşya seçin</option>
+                            @foreach (var item in Model.OwnItems)
+                            {
+                                <option value="@item.Id">@item.Skin.Name · @Ui.Wear(item.Wear) · #@item.Id</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Form.RequestedItemId">Alacağın eşya</label>
+                        <select asp-for="Form.RequestedItemId" required>
+                            <option value="">Eşya seçin</option>
+                            @foreach (var item in Model.PartnerItems)
+                            {
+                                <option value="@item.Id">@item.Skin.Name · @Ui.Wear(item.Wear) · #@item.Id</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="button primary">Takas teklifi gönder</button>
+                </form>
+            }
+        }
+    </section>
+    <section class="panel section-panel">
+        <h2>Takas teklifleri</h2>
+        @if (Model.Offers.Count == 0)
+        {
+            <p class="muted">Henüz gelen veya giden bir teklif yok.</p>
+        }
+        @foreach (var offer in Model.Offers)
+        {
+            var incoming = offer.RecipientId == Model.UserId;
+            <article class="trade-offer">
+                <div class="trade-heading">
+                    <div>
+                        <h3>@(incoming ? offer.Sender.DisplayName : offer.Recipient.DisplayName)</h3>
+                        <span class="muted">@(incoming ? "Gelen teklif" : "Giden teklif") · @Ui.Date(offer.CreatedAt)</span>
+                    </div>
+                    <span class="status @offer.Status">@Ui.TradeStatus(offer.Status)</span>
+                </div>
+                <dl class="trade-items">
+                    <div><dt>Vereceğin eşya</dt><dd>@(incoming ? offer.RequestedItem.Skin.Name : offer.OfferedItem.Skin.Name)</dd></div>
+                    <span class="swap-icon" aria-hidden="true">⇄</span>
+                    <div><dt>Alacağın eşya</dt><dd>@(incoming ? offer.OfferedItem.Skin.Name : offer.RequestedItem.Skin.Name)</dd></div>
+                </dl>
+                @if (incoming && offer.Status == TradeOffer.Pending)
+                {
+                    <div class="actions">
+                        <form asp-action="Accept" asp-route-id="@offer.Id" method="post" data-confirm="Bu takası kabul ediyor musunuz?">
+                            <button type="submit" class="button primary">Kabul et</button>
+                        </form>
+                        <form asp-action="Reject" asp-route-id="@offer.Id" method="post">
+                            <button type="submit" class="button danger">Reddet</button>
+                        </form>
+                    </div>
+                }
+                else if (offer.ResolvedAt is { } resolved)
+                {
+                    <small class="muted">Sonuçlanma · @Ui.Date(resolved)</small>
+                }
+            </article>
+        }
+    </section>
+</div>

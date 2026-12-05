@@ -1,0 +1,68 @@
+@model HistoryPage
+@{
+    ViewData["Title"] = "İşlem Geçmişi";
+}
+<div class="page-heading">
+    <h1>İşlem Geçmişi</h1>
+    <p>Alımlar, satışlar ve sanal bakiye hareketleri.</p>
+</div>
+<div class="section-stack">
+    <section class="panel section-panel">
+        <h2>Alım ve satışlar</h2>
+        @if (Model.Sales.Count == 0)
+        {
+            <p class="muted">Henüz alım veya satış kaydınız yok.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Eşya</th><th>İşlem</th><th>İlan fiyatı</th><th>Komisyon</th><th>Bakiye etkisi</th><th>Tarih</th></tr></thead>
+                    <tbody>
+                        @foreach (var sale in Model.Sales)
+                        {
+                            var buyer = sale.BuyerId == Model.UserId;
+                            <tr>
+                                <td><strong>@sale.Listing.Item.Skin.Name</strong></td>
+                                <td>@(buyer ? "Alım" : "Satış")</td>
+                                <td>@Ui.Money(sale.Listing.Price) KP</td>
+                                <td>@Ui.Money(sale.Commission) KP</td>
+                                <td class="@(buyer ? "negative" : "positive")">
+                                    @(buyer ? "−" : "+")@Ui.Money(buyer ? sale.Listing.Price : sale.Listing.Price - sale.Commission) KP
+                                </td>
+                                <td class="muted">@Ui.Date(sale.CreatedAt)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <section class="panel section-panel">
+        <h2>Bakiye hareketleri</h2>
+        @if (Model.Movements.Count == 0)
+        {
+            <p class="muted">Henüz bakiye hareketiniz yok.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Tarih</th><th>Değişim</th><th>Sonraki bakiye</th></tr></thead>
+                    <tbody>
+                        @foreach (var movement in Model.Movements)
+                        {
+                            <tr>
+                                <td>@Ui.Date(movement.CreatedAt)</td>
+                                <td class="@(movement.Delta < 0 ? "negative" : "positive")">
+                                    @(movement.Delta < 0 ? "−" : "+")@Ui.Money(Math.Abs(movement.Delta)) KP
+                                </td>
+                                <td>@Ui.Money(movement.BalanceAfter) KP</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

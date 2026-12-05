@@ -1,0 +1,14 @@
+@model CategoryForm
+@{
+    var id = ViewData["Id"] as int?;
+    ViewData["Title"] = id.HasValue ? "Kategoriyi düzenle" : "Kategori ekle";
+}
+<section class="editor panel">
+    <a asp-action="Index" class="text-link back-link">← Yönetime dön</a>
+    <h1>@ViewData["Title"]</h1>
+    <form asp-action="CategoryEdit" asp-route-id="@id" method="post" class="stack">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="field"><label asp-for="Name">Kategori adı</label><input asp-for="Name" maxlength="60" required /></div>
+        <button type="submit" class="button primary">Kaydet</button>
+    </form>
+</section>

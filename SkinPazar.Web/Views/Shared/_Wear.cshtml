@@ -1,0 +1,5 @@
+@model decimal
+<div class="wear">
+    <div class="wear-label"><span>Aşınma (float)</span><span class="mono">@Ui.Wear(Model)</span></div>
+    <div class="wear-track" aria-hidden="true"><span style="left: @Ui.WearPercent(Model)"></span></div>
+</div>

@@ -1,0 +1,15 @@
+@model LoginForm
+@{
+    ViewData["Title"] = "Giriş yap";
+}
+<section class="editor panel">
+    <h1>Giriş yap</h1>
+    <form asp-action="Login" method="post" class="stack">
+        <input asp-for="ReturnUrl" type="hidden" />
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="field"><label asp-for="Email">E-posta</label><input asp-for="Email" type="email" autocomplete="username" required /></div>
+        <div class="field"><label asp-for="Password">Parola</label><input asp-for="Password" autocomplete="current-password" required /></div>
+        <button type="submit" class="button primary">Giriş yap</button>
+    </form>
+    <p class="muted">Hesabınız yok mu? <a asp-action="Register" class="text-link">Kayıt olun</a></p>
+</section>
