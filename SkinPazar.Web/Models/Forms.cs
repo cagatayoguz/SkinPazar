@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Text.Json;
 
 namespace SkinPazar.Web.Models;
 
@@ -8,6 +9,11 @@ public sealed class MarketFilter
     [StringLength(80, ErrorMessage = "Arama metni en fazla 80 karakter olabilir.")]
     public string? Query { get; set; }
     public int? CategoryId { get; set; }
+    public short? RarityId { get; set; }
+
+    [StringLength(2)]
+    public string? Condition { get; set; }
+    public bool FavoritesOnly { get; set; }
 
     [Range(typeof(decimal), "0", "9999999999.99", ParseLimitsInInvariantCulture = true,
         ErrorMessage = "Minimum fiyat 0 ile 9.999.999.999,99 arasında olmalı.")]
@@ -77,17 +83,211 @@ public sealed class SkinForm
     public string Name { get; set; } = "";
     [Range(1, int.MaxValue, ErrorMessage = "Bir kategori seçin.")]
     public int CategoryId { get; set; }
+    [Range(1, short.MaxValue, ErrorMessage = "Bir nadirlik seçin.")]
+    public short RarityId { get; set; }
     [Required(ErrorMessage = "Bir demo görseli seçin.")]
     public string ImageKey { get; set; } = "";
 }
 
-public sealed record MarketPage(MarketFilter Filter, IReadOnlyList<Listing> Listings, IReadOnlyList<Category> Categories);
+public sealed class SettingsForm
+{
+    [Range(typeof(decimal), "0", "50", ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Komisyon oranı %0 ile %50 arasında olmalı.")]
+    public decimal CommissionPercent { get; set; }
+
+    [Range(typeof(decimal), "0.01", "10000", ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Günlük ödül 0,01 ile 10.000 KP arasında olmalı.")]
+    public decimal DailyReward { get; set; }
+
+    [Range(typeof(decimal), "0", "10000", ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Seri bonusu 0 ile 10.000 KP arasında olmalı.")]
+    public decimal StreakBonus { get; set; }
+}
+
+public sealed class SqlForm
+{
+    [Required(ErrorMessage = "Bir sorgu yazın.")]
+    [StringLength(4000, ErrorMessage = "Sorgu en fazla 4000 karakter olabilir.")]
+    public string Sql { get; set; } = "";
+}
+
+// ---------------------------------------------------------------------
+// Sayfa modelleri
+// ---------------------------------------------------------------------
+public sealed record MarketPage(MarketFilter Filter, IReadOnlyList<Listing> Listings, IReadOnlyList<Category> Categories,
+    IReadOnlyList<Rarity> Rarities, IReadOnlySet<int> FavoriteSkinIds, MarketSummary Summary);
 public sealed record InventoryRow(InventoryItem Item, Listing? Listing);
 public sealed record TradePartner(string Id, string Name);
 public sealed record TradesPage(IReadOnlyList<TradeOffer> Offers, string UserId, TradeForm Form,
     IReadOnlyList<TradePartner> Partners, IReadOnlyList<InventoryItem> OwnItems, IReadOnlyList<InventoryItem> PartnerItems);
-public sealed record HistoryPage(IReadOnlyList<Sale> Sales, IReadOnlyList<BalanceMovement> Movements, string UserId);
+public sealed record HistoryPage(IReadOnlyList<Sale> Sales, IReadOnlyList<BalanceMovement> Movements,
+    IReadOnlyList<CaseOpening> Openings, string UserId);
 public sealed record CatalogPage(IReadOnlyList<Category> Categories, IReadOnlyList<Skin> Skins);
+public sealed record PricePoint(DateTime At, decimal Price, decimal Wear);
+public sealed record SkinPage(Skin Skin, SkinStats Stats, IReadOnlyList<Listing> Listings,
+    IReadOnlyList<PricePoint> History, IReadOnlyList<CaseOdds> Cases, bool IsFavorite);
+public sealed record CaseCard(GameCase Case, IReadOnlyList<CaseOdds> Odds, long Openings);
+public sealed record CasesPage(IReadOnlyList<CaseCard> Cases, IReadOnlyList<RecentDrop> Recent);
+public sealed record CaseDetailPage(GameCase Case, IReadOnlyList<CaseOdds> Odds, IReadOnlyList<RecentDrop> Recent);
+public sealed record CaseResultPage(CaseOpening Opening, IReadOnlyList<CaseOdds> Reel, int WinnerIndex);
+public sealed record AdminDashboard(CatalogPage Catalog, MarketSummary Summary, SettingsForm Settings,
+    IReadOnlyList<UserCollection> Collectors, IReadOnlyList<CategorySummary> CategoryStats);
+public sealed record SchemaPage(IReadOnlyList<TableInfo> Tables, IReadOnlyList<ColumnInfo> Columns,
+    IReadOnlyList<ConstraintInfo> Constraints, IReadOnlyList<IndexInfo> Indexes, IReadOnlyList<ViewInfo> Views,
+    IReadOnlyList<RoutineInfo> Routines, IReadOnlyList<TriggerInfo> Triggers);
+public sealed record SqlPage(SqlForm Form, QueryResult? Result);
+public sealed record AuditPage(IReadOnlyList<AuditRow> Rows, string? Table, IReadOnlyList<string> Tables);
+public sealed record ArtModel(string ImageKey, string Name, string? Color);
+public sealed record QueryResult(IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, bool Truncated,
+    long ElapsedMs, string? Error);
+public sealed record SampleQuery(string Title, string Sql);
+
+// ---------------------------------------------------------------------
+// View ve katalog sorgularının sonuçları (SqlQuery ile okunur)
+// ---------------------------------------------------------------------
+public sealed class MarketSummary
+{
+    public long UserCount { get; set; }
+    public long ItemCount { get; set; }
+    public long ActiveListingCount { get; set; }
+    public long SaleCount { get; set; }
+    public decimal SalesVolume { get; set; }
+    public decimal CommissionTotal { get; set; }
+    public long CaseOpeningCount { get; set; }
+    public decimal CaseRevenue { get; set; }
+    public long PendingTradeCount { get; set; }
+    public decimal TotalBalance { get; set; }
+}
+
+public sealed class SkinStats
+{
+    public long ItemsInCirculation { get; set; }
+    public long ActiveListings { get; set; }
+    public decimal? LowestPrice { get; set; }
+    public long SalesCount { get; set; }
+    public decimal? AvgSalePrice { get; set; }
+    public DateTime? LastSaleAt { get; set; }
+}
+
+public sealed class CaseOdds
+{
+    public int CaseId { get; set; }
+    public string CaseName { get; set; } = "";
+    public int SkinId { get; set; }
+    public string SkinName { get; set; } = "";
+    public string ImageKey { get; set; } = "";
+    public string RarityName { get; set; } = "";
+    public string RarityColor { get; set; } = "";
+    public short RarityOrder { get; set; }
+    public int Weight { get; set; }
+    public decimal ChancePercent { get; set; }
+}
+
+public sealed class RecentDrop
+{
+    public long Id { get; set; }
+    public string UserName { get; set; } = "";
+    public string CaseName { get; set; } = "";
+    public string SkinName { get; set; } = "";
+    public string ImageKey { get; set; } = "";
+    public string RarityColor { get; set; } = "";
+    public decimal Wear { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class UserCollection
+{
+    public string DisplayName { get; set; } = "";
+    public long ItemCount { get; set; }
+    public decimal EstimatedValue { get; set; }
+    public decimal Balance { get; set; }
+}
+
+public sealed class CategorySummary
+{
+    public string CategoryName { get; set; } = "";
+    public long SkinCount { get; set; }
+    public long ItemCount { get; set; }
+    public long ActiveListingCount { get; set; }
+}
+
+public sealed class RewardStatus
+{
+    public bool ClaimedToday { get; set; }
+    public int Streak { get; set; }
+}
+
+public sealed class TableInfo
+{
+    public string Name { get; set; } = "";
+    public long Rows { get; set; }
+    public int Columns { get; set; }
+    public long Bytes { get; set; }
+    public string? Description { get; set; }
+}
+
+public sealed class ColumnInfo
+{
+    public string Table { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Type { get; set; } = "";
+    public bool NotNull { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? Description { get; set; }
+}
+
+public sealed class ConstraintInfo
+{
+    public string Table { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Definition { get; set; } = "";
+}
+
+public sealed class IndexInfo
+{
+    public string Table { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Definition { get; set; } = "";
+}
+
+public sealed class ViewInfo
+{
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public string Definition { get; set; } = "";
+}
+
+public sealed class RoutineInfo
+{
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Arguments { get; set; } = "";
+    public string? Description { get; set; }
+    public string Definition { get; set; } = "";
+}
+
+public sealed class TriggerInfo
+{
+    public string Name { get; set; } = "";
+    public string Table { get; set; } = "";
+    public string Function { get; set; } = "";
+    public string Definition { get; set; } = "";
+}
+
+public sealed class AuditRow
+{
+    public long Id { get; set; }
+    public string TableName { get; set; } = "";
+    public string Operation { get; set; } = "";
+    public string? RowKey { get; set; }
+    public string? Actor { get; set; }
+    public string? OldData { get; set; }
+    public string? NewData { get; set; }
+    public DateTime ChangedAt { get; set; }
+}
+
+public sealed record AuditChange(string Field, string? Before, string? After);
 
 public static class Ui
 {
@@ -103,16 +303,100 @@ public static class Ui
         ["pulse"] = "Pembe enerji tabancası"
     };
 
+    // Uygulama açılırken wear_conditions tablosundan yüklenir.
+    public static IReadOnlyList<WearCondition> Conditions { get; set; } = [];
+
+    public static WearCondition? Condition(decimal wear) => Conditions.FirstOrDefault(c =>
+        wear >= c.MinWear && (wear < c.MaxWear || (c.MaxWear == 1m && wear == 1m)));
+
+    public static ArtModel Art(Skin skin) => new(skin.ImageKey, skin.Name, skin.Rarity?.Color);
+    public static ArtModel Art(CaseOdds odds) => new(odds.ImageKey, odds.SkinName, odds.RarityColor);
+    public static ArtModel Art(RecentDrop drop) => new(drop.ImageKey, drop.SkinName, drop.RarityColor);
+
     public static string Money(decimal amount) => amount.ToString("N2", Turkish);
+    public static string Number(long value) => value.ToString("N0", Turkish);
+    public static string Percent(decimal value) => "%" + value.ToString("0.##", Turkish);
     public static string Wear(decimal value) => value.ToString("0.000000", Turkish);
     public static string WearPercent(decimal value) => (value * 100).ToString("0.######", CultureInfo.InvariantCulture) + "%";
+    public static string Css(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     public static string Date(DateTime value) =>
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(value, "Europe/Istanbul").ToString("dd.MM.yyyy HH:mm", Turkish);
+    public static string ShortDate(DateTime value) =>
+        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(value, "Europe/Istanbul").ToString("dd.MM", Turkish);
+
+    public static string Bytes(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 => (bytes / 1024m / 1024m).ToString("0.0", Turkish) + " MB",
+        >= 1024 => (bytes / 1024m).ToString("0", Turkish) + " kB",
+        _ => bytes + " B"
+    };
 
     public static string TradeStatus(string status) => status switch
     {
         TradeOffer.Accepted => "Kabul edildi",
         TradeOffer.Rejected => "Reddedildi",
+        TradeOffer.Cancelled => "İptal edildi",
+        TradeOffer.Expired => "Geçersiz kaldı",
         _ => "Bekliyor"
     };
+
+    public static string MovementReason(string reason) => reason switch
+    {
+        "deposit" => "Başlangıç yüklemesi",
+        "purchase" => "Satın alma",
+        "sale" => "Satış geliri",
+        "case_open" => "Kasa açma",
+        "daily_reward" => "Günlük ödül",
+        _ => "Diğer"
+    };
+
+    public static string MovementIcon(string reason) => reason switch
+    {
+        "deposit" => "＋",
+        "purchase" => "🛒",
+        "sale" => "💸",
+        "case_open" => "🎁",
+        "daily_reward" => "⭐",
+        _ => "•"
+    };
+
+    public static string ConstraintKind(string kind) => kind switch
+    {
+        "p" => "PRIMARY KEY",
+        "f" => "FOREIGN KEY",
+        "u" => "UNIQUE",
+        "c" => "CHECK",
+        "x" => "EXCLUDE",
+        _ => kind
+    };
+
+    public static string Operation(string operation) => operation switch
+    {
+        "INSERT" => "Ekleme",
+        "UPDATE" => "Güncelleme",
+        "DELETE" => "Silme",
+        _ => operation
+    };
+
+    // Denetim kaydında yalnızca değişen alanları göster.
+    public static IReadOnlyList<AuditChange> AuditChanges(AuditRow row)
+    {
+        var before = Parse(row.OldData);
+        var after = Parse(row.NewData);
+        var keys = before.Keys.Union(after.Keys);
+        return keys
+            .Select(key => new AuditChange(key, before.GetValueOrDefault(key), after.GetValueOrDefault(key)))
+            .Where(change => row.Operation != "UPDATE" || change.Before != change.After)
+            .ToList();
+
+        static Dictionary<string, string?> Parse(string? json)
+        {
+            if (string.IsNullOrEmpty(json))
+                return new Dictionary<string, string?>();
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.EnumerateObject().ToDictionary(
+                property => property.Name,
+                property => property.Value.ValueKind == JsonValueKind.Null ? null : property.Value.ToString());
+        }
+    }
 }

@@ -43,6 +43,9 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<MarketService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<CaseService>();
+builder.Services.AddScoped<AdminService>();
+builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())

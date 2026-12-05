@@ -1,0 +1,54 @@
+@model CaseResultPage
+@{
+    var opening = Model.Opening;
+    var skin = opening.Item.Skin;
+    var condition = Ui.Condition(opening.Item.Wear);
+    ViewData["Title"] = $"{opening.Case.Name} açıldı";
+}
+<section class="opening" data-winner="@Model.WinnerIndex" data-rarity="@skin.Rarity.SortOrder" style="--case: @opening.Case.Color">
+    <div class="opening-heading">
+        <span class="eyebrow">@opening.Case.Name · açılış #@opening.Id</span>
+        <h1 class="spin-title">Kasa açılıyor…</h1>
+    </div>
+    <div class="reel-window" aria-hidden="true">
+        <span class="reel-marker"></span>
+        <div class="reel">
+            @for (var i = 0; i < Model.Reel.Count; i++)
+            {
+                var entry = Model.Reel[i];
+                <div class="reel-item @(i == Model.WinnerIndex ? "winner" : "")" style="--rarity: @entry.RarityColor">
+                    <partial name="_ItemArt" model="Ui.Art(entry)" />
+                    <span>@entry.SkinName</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="reveal" aria-live="polite">
+        <article class="reveal-card" style="--rarity: @skin.Rarity.Color">
+            <partial name="_ItemArt" model="Ui.Art(skin)" />
+            <div class="reveal-copy">
+                <span class="eyebrow">Tebrikler! Envanterine eklendi</span>
+                <h2>@skin.Name</h2>
+                <div class="reveal-tags">
+                    <partial name="_Rarity" model="skin.Rarity" />
+                    <span class="tag">@skin.Category.Name</span>
+                    @if (condition is not null)
+                    {
+                        <span class="tag">@condition.Name</span>
+                    }
+                </div>
+                <partial name="_Wear" model="opening.Item.Wear" />
+                <p class="muted">Ödenen: @Ui.Money(opening.PricePaid) KP · Eşya #@opening.ItemId · @Ui.Date(opening.CreatedAt)</p>
+                <div class="actions">
+                    <form asp-action="Open" asp-route-id="@opening.CaseId" method="post"
+                          data-confirm="@($"{opening.Case.Name} için tekrar ödeme yapılacak. Devam edilsin mi?")">
+                        <button type="submit" class="button primary">Tekrar aç</button>
+                    </form>
+                    <a asp-controller="Inventory" asp-action="Index" class="button secondary">Envantere git</a>
+                    <a asp-action="Detail" asp-route-id="@opening.CaseId" class="button quiet">Kasaya dön</a>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SkinPazar.Web.Models;
 using SkinPazar.Web.Services;
@@ -6,10 +7,41 @@ using SkinPazar.Web.Services;
 namespace SkinPazar.Web.Controllers;
 
 [Authorize(Roles = Roles.Admin), Route("yonetim")]
-public sealed class AdminController(CatalogService catalog) : Controller
+public sealed class AdminController(CatalogService catalog, AdminService admin, UserManager<AppUser> users) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index() => View(await catalog.BrowseAsync());
+    public async Task<IActionResult> Index() => View(await admin.DashboardAsync());
+
+    [HttpPost("ayarlar")]
+    public async Task<IActionResult> Settings([Bind(Prefix = "Settings")] SettingsForm form)
+    {
+        var error = ModelState.IsValid
+            ? await admin.UpdateSettingsAsync(users.GetUserId(User)!, form)
+            : string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+        return Finish(error, "Pazar ayarları güncellendi.");
+    }
+
+    [HttpGet("veritabani")]
+    public async Task<IActionResult> Database() => View(await admin.SchemaAsync());
+
+    [HttpGet("sql")]
+    public IActionResult Sql(int? ornek, string? sorgu)
+    {
+        var sample = ornek is { } index && index >= 0 && index < AdminService.SampleQueries.Count
+            ? AdminService.SampleQueries[index].Sql
+            : string.IsNullOrWhiteSpace(sorgu) || sorgu.Length > 4000 ? AdminService.SampleQueries[0].Sql : sorgu;
+        return View(new SqlPage(new SqlForm { Sql = sample }, null));
+    }
+
+    [HttpPost("sql")]
+    public async Task<IActionResult> Sql([Bind(Prefix = "Form")] SqlForm form)
+    {
+        var result = ModelState.IsValid ? await admin.RunQueryAsync(form.Sql) : null;
+        return View(new SqlPage(form, result));
+    }
+
+    [HttpGet("denetim")]
+    public async Task<IActionResult> Audit(string? tablo) => View(await admin.AuditAsync(tablo));
 
     [HttpGet("kategori/{id:int?}")]
     public async Task<IActionResult> CategoryEdit(int? id)
@@ -56,7 +88,8 @@ public sealed class AdminController(CatalogService catalog) : Controller
 
         return await SkinEditorAsync(id, new SkinForm
         {
-            Name = skin?.Name ?? "", CategoryId = skin?.CategoryId ?? 0, ImageKey = skin?.ImageKey ?? ""
+            Name = skin?.Name ?? "", CategoryId = skin?.CategoryId ?? 0,
+            RarityId = skin?.RarityId ?? 0, ImageKey = skin?.ImageKey ?? ""
         });
     }
 
@@ -88,6 +121,7 @@ public sealed class AdminController(CatalogService catalog) : Controller
     {
         ViewData["Id"] = id;
         ViewData["Categories"] = await catalog.CategoriesAsync();
+        ViewData["Rarities"] = await catalog.RaritiesAsync();
         return View(nameof(SkinEdit), form);
     }
 

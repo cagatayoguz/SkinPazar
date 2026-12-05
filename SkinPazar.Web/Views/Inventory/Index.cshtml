@@ -2,27 +2,43 @@
 @model IReadOnlyList<InventoryRow>
 @{
     ViewData["Title"] = "Envanterim";
+    var listed = Model.Count(row => row.Listing is not null);
+    var listedValue = Model.Where(row => row.Listing is not null).Sum(row => row.Listing!.Price);
 }
-<div class="page-heading">
-    <h1>Envanterim</h1>
-    <p>@Model.Count eşya · @Model.Count(row => row.Listing is not null) aktif ilan</p>
+<div class="page-heading with-actions">
+    <div>
+        <h1>Envanterim</h1>
+        <p>@Model.Count eşya · @listed aktif ilan · ilandaki toplam değer @Ui.Money(listedValue) KP</p>
+    </div>
+    <a asp-controller="Cases" asp-action="Index" class="button ghost">Kasa aç <span aria-hidden="true">🎁</span></a>
 </div>
 @if (Model.Count == 0)
 {
     <div class="empty">
+        <span class="empty-icon" aria-hidden="true">🎒</span>
         <h2>Envanteriniz boş</h2>
-        <a asp-controller="Market" asp-action="Index" class="button primary">Pazarı incele</a>
+        <p>Pazardan bir skin satın alabilir ya da ilk kasanı açabilirsin.</p>
+        <div class="actions centered">
+            <a asp-controller="Market" asp-action="Index" class="button primary">Pazarı incele</a>
+            <a asp-controller="Cases" asp-action="Index" class="button secondary">Kasalara göz at</a>
+        </div>
     </div>
 }
 <div class="card-grid inventory-grid">
     @foreach (var row in Model)
     {
         var skin = row.Item.Skin;
-        <article class="item-card">
-            <partial name="_ItemArt" model="skin" />
+        <article class="item-card @(row.Listing is not null ? "is-listed" : "")" style="--rarity: @skin.Rarity.Color">
+            <div class="card-media">
+                <partial name="_ItemArt" model="Ui.Art(skin)" />
+                @if (row.Listing is not null)
+                {
+                    <span class="listed-badge">İlanda</span>
+                }
+            </div>
             <div class="card-info">
-                <span class="category-label">@skin.Category.Name <span>·</span> #@row.Item.Id</span>
-                <h2>@skin.Name</h2>
+                <span class="category-label">@skin.Category.Name <span>·</span> <span class="rarity-text">@skin.Rarity.Name</span> <span>· #@row.Item.Id</span></span>
+                <h2><a asp-controller="Market" asp-action="Skin" asp-route-id="@skin.Id" class="card-title-link">@skin.Name</a></h2>
                 <partial name="_Wear" model="row.Item.Wear" />
                 @if (row.Listing is { } listing)
                 {

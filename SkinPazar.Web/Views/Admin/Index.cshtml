@@ -1,15 +1,91 @@
-@model CatalogPage
+@model AdminDashboard
 @{
     ViewData["Title"] = "Yönetim";
+    var s = Model.Summary;
 }
 <div class="page-heading">
     <h1>Yönetim</h1>
-    <p>Pazarın kategori ve skin kataloğunu yönetin.</p>
+    <p>Pazarın genel durumu, ayarlar ve katalog. Tüm sayılar PostgreSQL view'larından canlı okunur.</p>
 </div>
-<div class="section-stack">
+<partial name="_AdminTabs" />
+
+<div class="tile-grid">
+    <div class="tile"><span>Oyuncu</span><strong>@Ui.Number(s.UserCount)</strong><small>AspNetUsers</small></div>
+    <div class="tile"><span>Eşya</span><strong>@Ui.Number(s.ItemCount)</strong><small>inventory_items</small></div>
+    <div class="tile"><span>Aktif ilan</span><strong>@Ui.Number(s.ActiveListingCount)</strong><small>listings</small></div>
+    <div class="tile"><span>Satış</span><strong>@Ui.Number(s.SaleCount)</strong><small>@Ui.Money(s.SalesVolume) KP hacim</small></div>
+    <div class="tile accent"><span>Komisyon geliri</span><strong>@Ui.Money(s.CommissionTotal)</strong><small>KP · sales.commission</small></div>
+    <div class="tile"><span>Kasa açılışı</span><strong>@Ui.Number(s.CaseOpeningCount)</strong><small>@Ui.Money(s.CaseRevenue) KP gelir</small></div>
+    <div class="tile"><span>Bekleyen takas</span><strong>@Ui.Number(s.PendingTradeCount)</strong><small>trade_offers</small></div>
+    <div class="tile"><span>Toplam bakiye</span><strong>@Ui.Money(s.TotalBalance)</strong><small>KP · wallets</small></div>
+</div>
+<p class="source-note">Kaynak: <code>SELECT * FROM skin_pazar.v_market_summary;</code></p>
+
+<div class="admin-grid">
+    <section class="panel section-panel">
+        <h2>Pazar ayarları</h2>
+        <form asp-action="Settings" method="post" class="stack">
+            <div class="field">
+                <label asp-for="Settings.CommissionPercent">Satış komisyonu (%)</label>
+                <input asp-for="Settings.CommissionPercent" type="text" inputmode="decimal" value="@Model.Settings.CommissionPercent.ToString("0.##")" />
+            </div>
+            <div class="split-fields">
+                <div class="field">
+                    <label asp-for="Settings.DailyReward">Günlük ödül (KP)</label>
+                    <input asp-for="Settings.DailyReward" type="text" inputmode="decimal" value="@Model.Settings.DailyReward.ToString("0.00")" />
+                </div>
+                <div class="field">
+                    <label asp-for="Settings.StreakBonus">Seri bonusu (KP/gün)</label>
+                    <input asp-for="Settings.StreakBonus" type="text" inputmode="decimal" value="@Model.Settings.StreakBonus.ToString("0.00")" />
+                </div>
+            </div>
+            <p class="muted small">Günlük ödül = taban + seri bonusu × (seri − 1), en fazla 6 gün bonus. Değişiklik <code>update_market_settings</code> procedure'ü ile yapılır ve denetim kaydına yazılır.</p>
+            <button type="submit" class="button primary">Ayarları kaydet</button>
+        </form>
+    </section>
+    <section class="panel section-panel">
+        <h2>En değerli koleksiyonlar</h2>
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>#</th><th>Oyuncu</th><th>Eşya</th><th>Tahmini değer</th><th>Bakiye</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Collectors.Count; i++)
+                    {
+                        var c = Model.Collectors[i];
+                        <tr>
+                            <td><span class="rank rank-@(i + 1)">@(i + 1)</span></td>
+                            <td><strong>@c.DisplayName</strong></td>
+                            <td>@c.ItemCount</td>
+                            <td>@Ui.Money(c.EstimatedValue) KP</td>
+                            <td class="muted">@Ui.Money(c.Balance) KP</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="source-note"><code>v_user_collections</code> · değer, skinin ortalama satış fiyatı (yoksa en düşük ilanı) ile hesaplanır.</p>
+    </section>
+</div>
+
+<section class="panel section-panel">
+    <h2>Kategori özeti</h2>
+    <div class="category-bars">
+        @{ var maxItems = Math.Max(1, Model.CategoryStats.Count == 0 ? 1 : Model.CategoryStats.Max(c => c.ItemCount)); }
+        @foreach (var category in Model.CategoryStats)
+        {
+            <div class="category-bar">
+                <span>@category.CategoryName</span>
+                <span class="bar"><span style="width: @Ui.Css(100m * category.ItemCount / maxItems)%"></span></span>
+                <small>@category.SkinCount skin · @category.ItemCount eşya · @category.ActiveListingCount ilan</small>
+            </div>
+        }
+    </div>
+</section>
+
+<div class="section-stack catalog-section">
     <section class="panel section-panel">
         <div class="section-heading"><h2>Kategoriler</h2><a asp-action="CategoryEdit" class="button primary">Kategori ekle</a></div>
-        @if (Model.Categories.Count == 0)
+        @if (Model.Catalog.Categories.Count == 0)
         {
             <p class="muted">Katalogda kategori yok.</p>
         }
@@ -19,7 +95,7 @@
                 <table>
                     <thead><tr><th>Ad</th><th>İşlemler</th></tr></thead>
                     <tbody>
-                        @foreach (var category in Model.Categories)
+                        @foreach (var category in Model.Catalog.Categories)
                         {
                             <tr>
                                 <td><strong>@category.Name</strong></td>
@@ -39,7 +115,7 @@
     </section>
     <section class="panel section-panel">
         <div class="section-heading"><h2>Skin kataloğu</h2><a asp-action="SkinEdit" class="button primary">Skin ekle</a></div>
-        @if (Model.Skins.Count == 0)
+        @if (Model.Catalog.Skins.Count == 0)
         {
             <p class="muted">Katalogda skin yok.</p>
         }
@@ -47,12 +123,15 @@
         {
             <div class="table-scroll">
                 <table>
-                    <thead><tr><th>Skin</th><th>Kategori</th><th>Görsel</th><th>İşlemler</th></tr></thead>
+                    <thead><tr><th>Skin</th><th>Kategori</th><th>Nadirlik</th><th>Görsel</th><th>İşlemler</th></tr></thead>
                     <tbody>
-                        @foreach (var skin in Model.Skins)
+                        @foreach (var skin in Model.Catalog.Skins)
                         {
                             <tr>
-                                <td><strong>@skin.Name</strong></td><td>@skin.Category.Name</td><td>@Ui.Images[skin.ImageKey]</td>
+                                <td><strong><a asp-controller="Market" asp-action="Skin" asp-route-id="@skin.Id" class="card-title-link">@skin.Name</a></strong></td>
+                                <td>@skin.Category.Name</td>
+                                <td><partial name="_Rarity" model="skin.Rarity" /></td>
+                                <td>@Ui.Images[skin.ImageKey]</td>
                                 <td><div class="actions">
                                     <a asp-action="SkinEdit" asp-route-id="@skin.Id" class="button secondary">Düzenle</a>
                                     <form asp-action="DeleteSkin" asp-route-id="@skin.Id" method="post"

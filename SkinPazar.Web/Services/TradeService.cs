@@ -20,8 +20,8 @@ public sealed class TradeService(MarketDbContext db)
         var offers = await db.TradeOffers.AsNoTracking()
             .Where(o => o.SenderId == userId || o.RecipientId == userId)
             .Include(o => o.Sender).Include(o => o.Recipient)
-            .Include(o => o.OfferedItem).ThenInclude(i => i.Skin)
-            .Include(o => o.RequestedItem).ThenInclude(i => i.Skin)
+            .Include(o => o.OfferedItem).ThenInclude(i => i.Skin).ThenInclude(s => s.Rarity)
+            .Include(o => o.RequestedItem).ThenInclude(i => i.Skin).ThenInclude(s => s.Rarity)
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToListAsync();
 
         return new(offers, userId, form, partners, ownItems, partnerItems);
@@ -37,8 +37,11 @@ public sealed class TradeService(MarketDbContext db)
     public Task<string?> RejectAsync(string recipientId, int tradeId) =>
         MarketService.ExecuteAsync(db, $"CALL skin_pazar.reject_trade({tradeId}, {recipientId})");
 
+    public Task<string?> CancelAsync(string senderId, int tradeId) =>
+        MarketService.ExecuteAsync(db, $"CALL skin_pazar.cancel_trade({tradeId}, {senderId})");
+
     private Task<List<InventoryItem>> AvailableAsync(string userId) =>
-        db.InventoryItems.AsNoTracking().Include(i => i.Skin)
+        db.InventoryItems.AsNoTracking().Include(i => i.Skin).ThenInclude(s => s.Rarity)
             .Where(i => i.OwnerId == userId && !i.Listings.Any(l => l.Status == Listing.Active))
             .OrderBy(i => i.Skin.Name).ThenBy(i => i.Id).ToListAsync();
 }

@@ -1,0 +1,75 @@
+@using SkinPazar.Web.Services
+@model SqlPage
+@{
+    ViewData["Title"] = "SQL konsolu";
+    var result = Model.Result;
+}
+<div class="page-heading">
+    <h1>SQL konsolu</h1>
+    <p>Şemayı canlı sorgulayın. Konsol <strong>salt okunurdur</strong>: sorgu <code>READ ONLY</code> transaction içinde,
+        3 saniye sınırıyla çalışır ve her zaman geri alınır. <code>search_path</code> = <code>skin_pazar</code>.</p>
+</div>
+<partial name="_AdminTabs" />
+
+<div class="sql-layout">
+    <aside class="panel section-panel sample-panel">
+        <h2>Hazır sorgular</h2>
+        <ul class="sample-list">
+            @for (var i = 0; i < AdminService.SampleQueries.Count; i++)
+            {
+                <li><a asp-action="Sql" asp-route-ornek="@i">@AdminService.SampleQueries[i].Title</a></li>
+            }
+        </ul>
+    </aside>
+    <section class="sql-main">
+        <form asp-action="Sql" method="post" class="panel section-panel sql-form">
+            <label asp-for="Form.Sql">Sorgu</label>
+            <textarea asp-for="Form.Sql" rows="9" spellcheck="false" class="sql-editor" data-submit-shortcut></textarea>
+            <div class="sql-actions">
+                <small class="muted">Çalıştırmak için <kbd>Ctrl</kbd> + <kbd>Enter</kbd></small>
+                <button type="submit" class="button primary">Çalıştır <span aria-hidden="true">▶</span></button>
+            </div>
+            <div asp-validation-summary="All" class="validation" role="alert"></div>
+        </form>
+
+        @if (result is not null)
+        {
+            if (result.Error is not null)
+            {
+                <div class="feedback error" role="alert"><span class="feedback-icon" aria-hidden="true">!</span>@result.Error</div>
+            }
+            else
+            {
+                <section class="panel section-panel">
+                    <div class="section-heading">
+                        <h2>Sonuç</h2>
+                        <span class="muted">@result.Rows.Count satır@(result.Truncated ? " (ilk 200)" : "") · @result.ElapsedMs ms</span>
+                    </div>
+                    @if (result.Columns.Count == 0)
+                    {
+                        <p class="muted">Sorgu sütun döndürmedi.</p>
+                    }
+                    else
+                    {
+                        <div class="table-scroll result-table">
+                            <table class="dense">
+                                <thead><tr>@foreach (var column in result.Columns) { <th>@column</th> }</tr></thead>
+                                <tbody>
+                                    @foreach (var row in result.Rows)
+                                    {
+                                        <tr>
+                                            @foreach (var value in row)
+                                            {
+                                                <td class="@(value == "NULL" ? "null-value" : "")">@value</td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </section>
+            }
+        }
+    </section>
+</div>

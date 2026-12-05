@@ -44,6 +44,13 @@ public sealed class AccountService(MarketDbContext db, UserManager<AppUser> user
     public Task<decimal> GetBalanceAsync(string userId) =>
         db.Wallets.Where(w => w.UserId == userId).Select(w => w.Balance).SingleAsync();
 
+    public async Task<RewardStatus> GetRewardStatusAsync(string userId) =>
+        (await db.Database.SqlQuery<RewardStatus>($"""
+            SELECT EXISTS (SELECT 1 FROM skin_pazar.daily_rewards
+                           WHERE user_id = {userId} AND reward_date = skin_pazar.local_today()) AS "ClaimedToday",
+                   skin_pazar.reward_streak({userId}) AS "Streak"
+            """).ToListAsync()).Single();
+
     private static string[] Errors(IdentityResult result) => result.Errors.Select(error => error.Description).ToArray();
 }
 

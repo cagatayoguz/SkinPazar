@@ -7,6 +7,8 @@
     string? Current(string controller) => section == controller ? "page" : null;
     var userId = Users.GetUserId(User);
     var balance = userId is null ? 0 : await Account.GetBalanceAsync(userId);
+    var reward = userId is null ? null : await Account.GetRewardStatusAsync(userId);
+    var here = Context.Request.Path + Context.Request.QueryString;
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -15,6 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#13151d" />
     <title>@ViewData["Title"] | Kasa</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23cab4ff'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11z' fill='%23201438'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <script src="~/js/site.js" asp-append-version="true" defer></script>
 </head>
@@ -28,6 +31,7 @@
             </a>
             <nav class="nav-links" aria-label="Ana menü">
                 <a asp-controller="Market" asp-action="Index" aria-current="@Current("Market")">Pazar</a>
+                <a asp-controller="Cases" asp-action="Index" aria-current="@Current("Cases")">Kasalar <span class="nav-new">Yeni</span></a>
                 <a asp-controller="Inventory" asp-action="Index" aria-current="@Current("Inventory")">Envanterim</a>
                 <a asp-controller="Trades" asp-action="Index" aria-current="@Current("Trades")">Takaslar</a>
                 <a asp-controller="History" asp-action="Index" aria-current="@Current("History")">İşlem Geçmişi</a>
@@ -37,8 +41,23 @@
                 }
             </nav>
             <div class="account-links">
-                @if (userId is not null)
+                @if (userId is not null && reward is not null)
                 {
+                    if (!reward.ClaimedToday)
+                    {
+                        <form asp-controller="Market" asp-action="Reward" method="post">
+                            <input type="hidden" name="returnUrl" value="@here" />
+                            <button class="reward-button" type="submit" title="Her gün ödül al, seri yaptıkça bonus artsın">
+                                <span aria-hidden="true">🎁</span> Günlük ödül
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="streak-chip" title="Ardışık günlük ödül serin">
+                            <span aria-hidden="true">🔥</span> @reward.Streak gün
+                        </span>
+                    }
                     <a asp-controller="History" asp-action="Index" class="wallet" aria-label="Sanal bakiye @Ui.Money(balance) KP">
                         <span class="coin" aria-hidden="true">K</span>
                         <span><small>Sanal bakiye</small><strong>@Ui.Money(balance) <abbr title="Kasa Puanı">KP</abbr></strong></span>
@@ -58,17 +77,17 @@
     <main id="content" class="shell content">
         @if (TempData["Success"] is string success)
         {
-            <div class="feedback success" role="status">@success</div>
+            <div class="feedback success" role="status" data-toast><span class="feedback-icon" aria-hidden="true">✓</span>@success</div>
         }
         @if (TempData["Error"] is string error)
         {
-            <div class="feedback error" role="alert">@error</div>
+            <div class="feedback error" role="alert"><span class="feedback-icon" aria-hidden="true">!</span>@error</div>
         }
         @RenderBody()
     </main>
     <footer class="site-footer shell">
-        <span>Kasa · BMT-311 Veritabanı Yönetim Sistemleri</span>
-        <span>KP · Kasa Puanı (sanal bakiye)</span>
+        <span>Kasa · BMT-311 Veritabanı Yönetim Sistemleri · PostgreSQL</span>
+        <span>KP · Kasa Puanı (sanal bakiye) · Gerçek para kullanılmaz</span>
     </footer>
 </body>
 </html>

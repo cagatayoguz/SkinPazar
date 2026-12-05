@@ -8,6 +8,8 @@ namespace SkinPazar.Web.Data;
 public sealed class MarketDbContext(DbContextOptions<MarketDbContext> options) : IdentityDbContext<AppUser>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Rarity> Rarities => Set<Rarity>();
+    public DbSet<WearCondition> WearConditions => Set<WearCondition>();
     public DbSet<Skin> Skins => Set<Skin>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<Listing> Listings => Set<Listing>();
@@ -15,6 +17,10 @@ public sealed class MarketDbContext(DbContextOptions<MarketDbContext> options) :
     public DbSet<BalanceMovement> BalanceMovements => Set<BalanceMovement>();
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<TradeOffer> TradeOffers => Set<TradeOffer>();
+    public DbSet<GameCase> Cases => Set<GameCase>();
+    public DbSet<CaseContent> CaseContents => Set<CaseContent>();
+    public DbSet<CaseOpening> CaseOpenings => Set<CaseOpening>();
+    public DbSet<Favorite> Favorites => Set<Favorite>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -23,6 +29,8 @@ public sealed class MarketDbContext(DbContextOptions<MarketDbContext> options) :
         builder.Entity<AppUser>().Property(u => u.DisplayName).HasMaxLength(50).IsRequired();
 
         Map<Category>(builder, "categories");
+        Map<Rarity>(builder, "rarities");
+        Map<WearCondition>(builder, "wear_conditions");
         Map<Skin>(builder, "skins");
         Map<InventoryItem>(builder, "inventory_items");
         Map<Listing>(builder, "listings");
@@ -30,19 +38,40 @@ public sealed class MarketDbContext(DbContextOptions<MarketDbContext> options) :
         Map<BalanceMovement>(builder, "balance_movements");
         Map<Sale>(builder, "sales");
         Map<TradeOffer>(builder, "trade_offers");
+        Map<GameCase>(builder, "cases");
+        Map<CaseContent>(builder, "case_contents");
+        Map<CaseOpening>(builder, "case_openings");
+        Map<Favorite>(builder, "favorites");
 
         builder.Entity<Wallet>().HasKey(w => w.UserId);
+        builder.Entity<WearCondition>().HasKey(c => c.Code);
+        builder.Entity<CaseContent>().HasKey(c => new { c.CaseId, c.SkinId });
+        builder.Entity<Favorite>().HasKey(f => new { f.UserId, f.SkinId });
+
         builder.Entity<Wallet>().Property(w => w.Balance).HasPrecision(16, 2);
         builder.Entity<BalanceMovement>().Property(m => m.Delta).HasPrecision(16, 2);
         builder.Entity<BalanceMovement>().Property(m => m.BalanceAfter).HasPrecision(16, 2);
         builder.Entity<InventoryItem>().Property(i => i.Wear).HasPrecision(7, 6);
+        builder.Entity<WearCondition>().Property(c => c.MinWear).HasPrecision(7, 6);
+        builder.Entity<WearCondition>().Property(c => c.MaxWear).HasPrecision(7, 6);
         builder.Entity<Listing>().Property(l => l.Price).HasPrecision(12, 2);
         builder.Entity<Sale>().Property(s => s.Commission).HasPrecision(12, 2);
+        builder.Entity<GameCase>().Property(c => c.Price).HasPrecision(12, 2);
+        builder.Entity<CaseOpening>().Property(o => o.PricePaid).HasPrecision(12, 2);
+
+        builder.Entity<Skin>().HasOne(s => s.Rarity).WithMany().HasForeignKey(s => s.RarityId);
         builder.Entity<Listing>().HasOne(l => l.Item).WithMany(i => i.Listings).HasForeignKey(l => l.ItemId);
         builder.Entity<TradeOffer>().HasOne(o => o.Sender).WithMany().HasForeignKey(o => o.SenderId);
         builder.Entity<TradeOffer>().HasOne(o => o.Recipient).WithMany().HasForeignKey(o => o.RecipientId);
         builder.Entity<TradeOffer>().HasOne(o => o.OfferedItem).WithMany().HasForeignKey(o => o.OfferedItemId);
         builder.Entity<TradeOffer>().HasOne(o => o.RequestedItem).WithMany().HasForeignKey(o => o.RequestedItemId);
+        builder.Entity<CaseContent>().HasOne(c => c.Case).WithMany(c => c.Contents).HasForeignKey(c => c.CaseId);
+        builder.Entity<CaseContent>().HasOne(c => c.Skin).WithMany().HasForeignKey(c => c.SkinId);
+        builder.Entity<CaseOpening>().HasOne(o => o.Case).WithMany().HasForeignKey(o => o.CaseId);
+        builder.Entity<CaseOpening>().HasOne(o => o.User).WithMany().HasForeignKey(o => o.UserId);
+        builder.Entity<CaseOpening>().HasOne(o => o.Item).WithMany().HasForeignKey(o => o.ItemId);
+        builder.Entity<Favorite>().HasOne<AppUser>().WithMany().HasForeignKey(f => f.UserId);
+        builder.Entity<Favorite>().HasOne<Skin>().WithMany().HasForeignKey(f => f.SkinId);
     }
 
     private static void Map<TEntity>(ModelBuilder builder, string table) where TEntity : class

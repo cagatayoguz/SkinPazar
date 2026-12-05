@@ -1,0 +1,135 @@
+@model SchemaPage
+@{
+    ViewData["Title"] = "Veritabanı şeması";
+    var procedures = Model.Routines.Count(r => r.Kind == "Procedure");
+    var functions = Model.Routines.Count - procedures;
+}
+<div class="page-heading">
+    <h1>Veritabanı şeması</h1>
+    <p><code>skin_pazar</code> şemasının canlı görünümü. Bilgiler <code>pg_catalog</code> ve <code>table_overview()</code> fonksiyonundan okunur.</p>
+</div>
+<partial name="_AdminTabs" />
+
+<div class="tile-grid">
+    <a class="tile" href="#tablolar"><span>Tablo</span><strong>@Model.Tables.Count</strong><small>@Ui.Number(Model.Tables.Sum(t => t.Rows)) satır</small></a>
+    <a class="tile" href="#viewlar"><span>View</span><strong>@Model.Views.Count</strong><small>raporlama</small></a>
+    <a class="tile" href="#rutinler"><span>Procedure</span><strong>@procedures</strong><small>CALL ile</small></a>
+    <a class="tile" href="#rutinler"><span>Fonksiyon</span><strong>@functions</strong><small>SELECT ile</small></a>
+    <a class="tile" href="#triggerlar"><span>Trigger</span><strong>@Model.Triggers.Count</strong><small>otomatik</small></a>
+    <div class="tile"><span>Kısıt</span><strong>@Model.Constraints.Count</strong><small>PK · FK · UNIQUE · CHECK · EXCLUDE</small></div>
+    <div class="tile"><span>İndeks</span><strong>@Model.Indexes.Count</strong><small>kısmi ve ifade indeksleri dahil</small></div>
+</div>
+
+<section class="panel section-panel" id="tablolar">
+    <h2>Tablolar</h2>
+    <div class="schema-list">
+        @foreach (var table in Model.Tables)
+        {
+            var columns = Model.Columns.Where(c => c.Table == table.Name).ToList();
+            var constraints = Model.Constraints.Where(c => c.Table == table.Name).ToList();
+            var indexes = Model.Indexes.Where(i => i.Table == table.Name).ToList();
+            var quoted = table.Name.Any(char.IsUpper) ? $"\"{table.Name}\"" : table.Name;
+            <details class="schema-item">
+                <summary>
+                    <strong class="mono">@table.Name</strong>
+                    <span class="muted">@(table.Description ?? "")</span>
+                    <span class="schema-meta">@Ui.Number(table.Rows) satır · @table.Columns sütun · @Ui.Bytes(table.Bytes)</span>
+                </summary>
+                <div class="schema-body">
+                    <div class="table-scroll">
+                        <table class="dense">
+                            <thead><tr><th>Sütun</th><th>Tip</th><th>Boş olamaz</th><th>Varsayılan</th><th>Açıklama</th></tr></thead>
+                            <tbody>
+                                @foreach (var column in columns)
+                                {
+                                    <tr>
+                                        <td class="mono">@column.Name</td>
+                                        <td class="mono type">@column.Type</td>
+                                        <td>@(column.NotNull ? "✓" : "")</td>
+                                        <td class="mono muted">@column.DefaultValue</td>
+                                        <td class="muted">@column.Description</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (constraints.Count > 0)
+                    {
+                        <h3>Kısıtlar</h3>
+                        <ul class="definition-list">
+                            @foreach (var constraint in constraints)
+                            {
+                                <li><span class="kind kind-@constraint.Kind">@Ui.ConstraintKind(constraint.Kind)</span>
+                                    <span class="mono">@constraint.Name</span><code>@constraint.Definition</code></li>
+                            }
+                        </ul>
+                    }
+                    @if (indexes.Count > 0)
+                    {
+                        <h3>İndeksler</h3>
+                        <ul class="definition-list">
+                            @foreach (var index in indexes)
+                            {
+                                <li><code>@index.Definition</code></li>
+                            }
+                        </ul>
+                    }
+                    <a asp-action="Sql" asp-route-sorgu="@($"SELECT * FROM {quoted} LIMIT 50")" class="button secondary">SQL konsolunda aç</a>
+                </div>
+            </details>
+        }
+    </div>
+</section>
+
+<section class="panel section-panel" id="viewlar">
+    <h2>View'lar</h2>
+    <div class="schema-list">
+        @foreach (var view in Model.Views)
+        {
+            <details class="schema-item">
+                <summary><strong class="mono">@view.Name</strong><span class="muted">@view.Description</span></summary>
+                <div class="schema-body">
+                    <pre class="code-block">@view.Definition</pre>
+                    <a asp-action="Sql" asp-route-sorgu="@($"SELECT * FROM {view.Name}")" class="button secondary">Çalıştır</a>
+                </div>
+            </details>
+        }
+    </div>
+</section>
+
+<section class="panel section-panel" id="rutinler">
+    <h2>Procedure ve fonksiyonlar</h2>
+    <div class="schema-list">
+        @foreach (var routine in Model.Routines)
+        {
+            <details class="schema-item">
+                <summary>
+                    <span class="kind @(routine.Kind == "Procedure" ? "kind-p" : "kind-f")">@routine.Kind</span>
+                    <strong class="mono">@routine.Name</strong><span class="mono muted args">(@routine.Arguments)</span>
+                    <span class="muted">@routine.Description</span>
+                </summary>
+                <div class="schema-body"><pre class="code-block">@routine.Definition</pre></div>
+            </details>
+        }
+    </div>
+</section>
+
+<section class="panel section-panel" id="triggerlar">
+    <h2>Trigger'lar</h2>
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th>Trigger</th><th>Tablo</th><th>Fonksiyon</th><th>Tanım</th></tr></thead>
+            <tbody>
+                @foreach (var trigger in Model.Triggers)
+                {
+                    <tr>
+                        <td class="mono"><strong>@trigger.Name</strong></td>
+                        <td class="mono">@trigger.Table</td>
+                        <td class="mono">@(trigger.Function)()</td>
+                        <td><code class="wrap">@trigger.Definition</code></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

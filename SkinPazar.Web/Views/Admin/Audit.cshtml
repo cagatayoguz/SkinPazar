@@ -1,0 +1,55 @@
+@model AuditPage
+@{
+    ViewData["Title"] = "Denetim kaydı";
+}
+<div class="page-heading">
+    <h1>Denetim kaydı</h1>
+    <p>Katalog, ilan, takas, kasa ve ayar tablolarındaki her değişiklik <code>audit_row()</code> trigger fonksiyonuyla
+        <code>audit_log</code> tablosuna JSONB olarak yazılır. Son 150 kayıt gösterilir.</p>
+</div>
+<partial name="_AdminTabs" />
+
+<div class="chip-row" role="group" aria-label="Tabloya göre filtrele">
+    <a asp-action="Audit" class="chip @(Model.Table is null ? "on" : "")">Tümü</a>
+    @foreach (var table in Model.Tables)
+    {
+        <a asp-action="Audit" asp-route-tablo="@table" class="chip @(Model.Table == table ? "on" : "")">@table</a>
+    }
+</div>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="empty"><span class="empty-icon" aria-hidden="true">🧾</span><h2>Henüz kayıt yok</h2>
+        <p>Bir ilan verin, takas teklif edin veya katalogda değişiklik yapın.</p></div>
+}
+<ol class="audit-list">
+    @foreach (var row in Model.Rows)
+    {
+        var changes = Ui.AuditChanges(row);
+        <li class="audit-entry op-@row.Operation.ToLowerInvariant()">
+            <div class="audit-head">
+                <span class="op">@Ui.Operation(row.Operation)</span>
+                <strong class="mono">@row.TableName</strong>
+                <span class="mono muted">#@row.RowKey</span>
+                <span class="muted">@(row.Actor ?? "sistem")</span>
+                <time class="muted">@Ui.Date(row.ChangedAt)</time>
+            </div>
+            <ul class="audit-changes">
+                @foreach (var change in changes)
+                {
+                    <li>
+                        <span class="mono field">@change.Field</span>
+                        @if (row.Operation == "UPDATE")
+                        {
+                            <span class="before">@(change.Before ?? "NULL")</span><span aria-hidden="true">→</span><span class="after">@(change.After ?? "NULL")</span>
+                        }
+                        else
+                        {
+                            <span class="@(row.Operation == "DELETE" ? "before" : "after")">@((row.Operation == "DELETE" ? change.Before : change.After) ?? "NULL")</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </li>
+    }
+</ol>

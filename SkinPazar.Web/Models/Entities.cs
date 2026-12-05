@@ -19,11 +19,29 @@ public sealed class Category
     public string Name { get; set; } = "";
 }
 
+public sealed class Rarity
+{
+    public short Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "";
+    public short SortOrder { get; set; }
+}
+
+public sealed class WearCondition
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public decimal MinWear { get; set; }
+    public decimal MaxWear { get; set; }
+}
+
 public sealed class Skin
 {
     public int Id { get; set; }
     public int CategoryId { get; set; }
     public Category Category { get; set; } = null!;
+    public short RarityId { get; set; }
+    public Rarity Rarity { get; set; } = null!;
     public string Name { get; set; } = "";
     public string ImageKey { get; set; } = "";
 }
@@ -64,6 +82,9 @@ public sealed class BalanceMovement
     public string UserId { get; set; } = "";
     public decimal Delta { get; set; }
     public decimal BalanceAfter { get; set; }
+    public string Reason { get; set; } = "other";
+    public long? SaleId { get; set; }
+    public long? CaseOpeningId { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -82,6 +103,8 @@ public sealed class TradeOffer
     public const string Pending = "pending";
     public const string Accepted = "accepted";
     public const string Rejected = "rejected";
+    public const string Cancelled = "cancelled";
+    public const string Expired = "expired";
 
     public int Id { get; set; }
     public string SenderId { get; set; } = "";
@@ -95,4 +118,45 @@ public sealed class TradeOffer
     public string Status { get; set; } = Pending;
     public DateTime CreatedAt { get; set; }
     public DateTime? ResolvedAt { get; set; }
+}
+
+public sealed class GameCase
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public decimal Price { get; set; }
+    public string Color { get; set; } = "#cab4ff";
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; }
+    public List<CaseContent> Contents { get; set; } = [];
+}
+
+public sealed class CaseContent
+{
+    public int CaseId { get; set; }
+    public GameCase Case { get; set; } = null!;
+    public int SkinId { get; set; }
+    public Skin Skin { get; set; } = null!;
+    public int Weight { get; set; }
+}
+
+public sealed class CaseOpening
+{
+    public long Id { get; set; }
+    public int CaseId { get; set; }
+    public GameCase Case { get; set; } = null!;
+    public string UserId { get; set; } = "";
+    public AppUser User { get; set; } = null!;
+    public int ItemId { get; set; }
+    public InventoryItem Item { get; set; } = null!;
+    public decimal PricePaid { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class Favorite
+{
+    public string UserId { get; set; } = "";
+    public int SkinId { get; set; }
+    public DateTime CreatedAt { get; set; }
 }

@@ -1,0 +1,10 @@
+@{
+    var action = ViewContext.RouteData.Values["action"] as string;
+    string? Current(params string[] names) => names.Contains(action) ? "page" : null;
+}
+<nav class="admin-tabs" aria-label="Yönetim bölümleri">
+    <a asp-action="Index" aria-current="@Current("Index")"><span aria-hidden="true">📊</span> Genel bakış</a>
+    <a asp-action="Database" aria-current="@Current("Database")"><span aria-hidden="true">🗄️</span> Veritabanı şeması</a>
+    <a asp-action="Sql" aria-current="@Current("Sql")"><span aria-hidden="true">⌨️</span> SQL konsolu</a>
+    <a asp-action="Audit" aria-current="@Current("Audit")"><span aria-hidden="true">🧾</span> Denetim kaydı</a>
+</nav>

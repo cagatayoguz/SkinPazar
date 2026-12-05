@@ -16,20 +16,47 @@ public sealed class MarketController(MarketService market, UserManager<AppUser> 
         if (filter.MinWear > filter.MaxWear)
             ModelState.AddModelError("", "Minimum float maksimum floattan büyük olamaz.");
 
-        return View(await market.BrowseAsync(filter, ModelState.IsValid));
+        return View(await market.BrowseAsync(filter, ModelState.IsValid, users.GetUserId(User)));
+    }
+
+    [HttpGet("/skin/{id:int}")]
+    public async Task<IActionResult> Skin(int id)
+    {
+        var page = await market.SkinAsync(id, users.GetUserId(User));
+        return page is null ? NotFound() : View(page);
     }
 
     [Authorize, HttpPost("/pazar/{id:int}/satin-al")]
-    public async Task<IActionResult> Buy(int id, decimal? displayedPrice)
+    public async Task<IActionResult> Buy(int id, decimal? displayedPrice, string? returnUrl)
     {
         var error = ModelState.IsValid && displayedPrice.HasValue
             ? await market.BuyAsync(users.GetUserId(User)!, id, displayedPrice.Value)
             : "İlanın güncel fiyatı okunamadı. Tekrar deneyin.";
 
         TempData[error is null ? "Success" : "Error"] = error ?? "Satın alma tamamlandı. Eşya envanterinize eklendi.";
-        return RedirectToAction(nameof(Index));
+        return Back(returnUrl);
+    }
+
+    [Authorize, HttpPost("/favori/{skinId:int}")]
+    public async Task<IActionResult> Favorite(int skinId, string? returnUrl)
+    {
+        var (added, error) = await market.ToggleFavoriteAsync(users.GetUserId(User)!, skinId);
+        TempData[error is null ? "Success" : "Error"] = error ?? (added ? "Favorilere eklendi." : "Favorilerden çıkarıldı.");
+        return Back(returnUrl);
+    }
+
+    [Authorize, HttpPost("/gunluk-odul")]
+    public async Task<IActionResult> Reward(string? returnUrl)
+    {
+        var (amount, error) = await market.ClaimRewardAsync(users.GetUserId(User)!);
+        TempData[error is null ? "Success" : "Error"] =
+            error ?? $"Günlük ödül alındı: +{Ui.Money(amount)} KP. Yarın gelmeyi unutma, seri bonusu artıyor!";
+        return Back(returnUrl);
     }
 
     [Route("/hata")]
     public IActionResult Error() => View("~/Views/Shared/Error.cshtml");
+
+    private IActionResult Back(string? returnUrl) =>
+        Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl!) : RedirectToAction(nameof(Index));
 }

@@ -2,6 +2,7 @@
 @{
     var id = ViewData["Id"] as int?;
     var categories = (IReadOnlyList<Category>)ViewData["Categories"]!;
+    var rarities = (IReadOnlyList<Rarity>)ViewData["Rarities"]!;
     ViewData["Title"] = id.HasValue ? "Skin kaydını düzenle" : "Skin ekle";
 }
 <section class="editor panel">
@@ -21,6 +22,16 @@
                 @foreach (var category in categories)
                 {
                     <option value="@category.Id">@category.Name</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label asp-for="RarityId">Nadirlik</label>
+            <select asp-for="RarityId" required>
+                <option value="">Nadirlik seçin</option>
+                @foreach (var rarity in rarities)
+                {
+                    <option value="@rarity.Id">@rarity.Name</option>
                 }
             </select>
         </div>
