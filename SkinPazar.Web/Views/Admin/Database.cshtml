@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Veritabanı şeması";
     var procedures = Model.Routines.Count(r => r.Kind == "Procedure");
-    var functions = Model.Routines.Count - procedures;
+    var functionCount = Model.Routines.Count - procedures;
 }
 <div class="page-heading">
     <h1>Veritabanı şeması</h1>
@@ -14,7 +14,7 @@
     <a class="tile" href="#tablolar"><span>Tablo</span><strong>@Model.Tables.Count</strong><small>@Ui.Number(Model.Tables.Sum(t => t.Rows)) satır</small></a>
     <a class="tile" href="#viewlar"><span>View</span><strong>@Model.Views.Count</strong><small>raporlama</small></a>
     <a class="tile" href="#rutinler"><span>Procedure</span><strong>@procedures</strong><small>CALL ile</small></a>
-    <a class="tile" href="#rutinler"><span>Fonksiyon</span><strong>@functions</strong><small>SELECT ile</small></a>
+    <a class="tile" href="#rutinler"><span>Fonksiyon</span><strong>@functionCount</strong><small>SELECT ile</small></a>
     <a class="tile" href="#triggerlar"><span>Trigger</span><strong>@Model.Triggers.Count</strong><small>otomatik</small></a>
     <div class="tile"><span>Kısıt</span><strong>@Model.Constraints.Count</strong><small>PK · FK · UNIQUE · CHECK · EXCLUDE</small></div>
     <div class="tile"><span>İndeks</span><strong>@Model.Indexes.Count</strong><small>kısmi ve ifade indeksleri dahil</small></div>
