@@ -83,12 +83,12 @@ public sealed class CaseService(MarketDbContext db)
         await db.Database.SqlQuery<RecentDrop>($"""
             SELECT o.id AS "Id", u."DisplayName" AS "UserName", c.name AS "CaseName", s.name AS "SkinName",
                    s.image_key AS "ImageKey", r.color AS "RarityColor", i.wear AS "Wear", o.created_at AS "CreatedAt"
-            FROM skin_pazar.case_openings AS o
-            JOIN skin_pazar."AspNetUsers" AS u ON u."Id" = o.user_id
-            JOIN skin_pazar.cases AS c ON c.id = o.case_id
-            JOIN skin_pazar.inventory_items AS i ON i.id = o.item_id
-            JOIN skin_pazar.skins AS s ON s.id = i.skin_id
-            JOIN skin_pazar.rarities AS r ON r.id = s.rarity_id
+            FROM skin_pazar.kasa_acilislari AS o
+            JOIN skin_pazar.kullanicilar AS u ON u."Id" = o.user_id
+            JOIN skin_pazar.kasalar AS c ON c.id = o.case_id
+            JOIN skin_pazar.envanter_esyalari AS i ON i.id = o.item_id
+            JOIN skin_pazar.skinler AS s ON s.id = i.skin_id
+            JOIN skin_pazar.nadirlikler AS r ON r.id = s.rarity_id
             WHERE ({caseId} = 0 OR o.case_id = {caseId})
             ORDER BY o.id DESC
             LIMIT 12

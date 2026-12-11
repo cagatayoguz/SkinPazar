@@ -2,24 +2,24 @@
 
 Kasa, BMT-311 Veritabanı Yönetim Sistemleri dersi için geliştirilmiş bir ASP.NET Core MVC ve PostgreSQL uygulamasıdır. Pazar, envanter, birebir takas, işlem geçmişi ve yönetim ekranları Türkçedir. KP (Kasa Puanı) sanal bakiye birimidir. Skin adları kurgusaldır ve görseller uygulama içinde yerel olarak sunulur.
 
-Kasa kendi veri modelini ve `skin_pazar` PostgreSQL şemasını kullanır. Şema iki sürümlü migration ile kurulur: `001_initial.sql` temel pazar ve takası, `002_kasa_ve_raporlar.sql` kasa açma, nadirlik, aşınma durumları, günlük ödül, favoriler, denetim kaydı ve raporlama view'larını ekler.
+Kasa kendi veri modelini ve `skin_pazar` PostgreSQL şemasını kullanır. Şema üç sürümlü migration ile kurulur: `001_initial.sql` temel pazar ve takası, `002_kasa_ve_raporlar.sql` kasa açma, nadirlik, aşınma durumları, günlük ödül, favoriler, denetim kaydı ve raporlama view'larını ekler, `003_turkce_tablo_adlari.sql` tüm tabloları verileri koruyarak Türkçe adlarına taşır.
 
 ## Sürüm 2'de neler var?
 
 | Özellik | Veritabanı tarafı | Arayüz |
 |---|---|---|
-| **Kasa açma** | `cases`, `case_contents` (çoka çok, ağırlıklı), `case_openings`; `open_case()` fonksiyonu ağırlıklı rastgele seçim yapar, bakiyeyi düşer ve eşyayı tek transaction'da üretir | Kasalar sayfası, olasılık listesi, dönen makara animasyonu, son çıkanlar |
-| **Nadirlik** | `rarities` tablosu, `skins.rarity_id` FK (3NF) | Renkli kart çerçeveleri, nadirlik filtresi ve sıralaması |
-| **Aşınma durumları** | `wear_conditions` tablosu, aralıkların çakışmasını engelleyen `EXCLUDE USING gist` kısıtı, `wear_condition_of()` fonksiyonu | Fabrikadan Yeni / Az Aşınmış … rozetleri ve filtresi |
-| **Bakiye hareketinin nedeni** | `balance_movements.reason`, `sale_id`, `case_opening_id`; trigger nedeni transaction'a özel ayardan (`set_config`) okur. Eski kayıtlar migration sırasında satışlardan geriye dönük doldurulur | İşlem Geçmişi'nde neden ve kaynak sütunu |
-| **Günlük ödül ve seri** | `daily_rewards` (bileşik PK: kullanıcı + gün), `claim_daily_reward()`, `reward_streak()` (gaps-and-islands, pencere fonksiyonu) | Üst menüde 🎁 Günlük ödül / 🔥 seri |
-| **Favoriler** | `favorites` (kullanıcı–skin çoka çok), `toggle_favorite()` | Kartlarda ♥, "Yalnızca favorilerim" filtresi |
-| **Takas iptali ve geçersizlik** | `cancel_trade` procedure'ü; `inventory_expire_trades` trigger'ı, sahibi değişen eşyanın bekleyen tekliflerini `expired` yapar | "Teklifi geri çek" düğmesi, yeni durumlar |
-| **Denetim kaydı** | `audit_log` + genel `audit_row()` trigger fonksiyonu, değişiklikleri JSONB olarak 7 tabloda kaydeder; işlemi yapan kullanıcı da yazılır | Yönetim → Denetim kaydı (yalnızca değişen alanlar) |
+| **Kasa açma** | `kasalar`, `kasa_icerikleri` (çoka çok, ağırlıklı), `kasa_acilislari`; `open_case()` fonksiyonu ağırlıklı rastgele seçim yapar, bakiyeyi düşer ve eşyayı tek transaction'da üretir | Kasalar sayfası, olasılık listesi, dönen makara animasyonu, son çıkanlar |
+| **Nadirlik** | `nadirlikler` tablosu, `skinler.rarity_id` FK (3NF) | Renkli kart çerçeveleri, nadirlik filtresi ve sıralaması |
+| **Aşınma durumları** | `asinma_durumlari` tablosu, aralıkların çakışmasını engelleyen `EXCLUDE USING gist` kısıtı, `wear_condition_of()` fonksiyonu | Fabrikadan Yeni / Az Aşınmış … rozetleri ve filtresi |
+| **Bakiye hareketinin nedeni** | `bakiye_hareketleri.reason`, `sale_id`, `case_opening_id`; trigger nedeni transaction'a özel ayardan (`set_config`) okur. Eski kayıtlar migration sırasında satışlardan geriye dönük doldurulur | İşlem Geçmişi'nde neden ve kaynak sütunu |
+| **Günlük ödül ve seri** | `gunluk_oduller` (bileşik PK: kullanıcı + gün), `claim_daily_reward()`, `reward_streak()` (gaps-and-islands, pencere fonksiyonu) | Üst menüde 🎁 Günlük ödül / 🔥 seri |
+| **Favoriler** | `favoriler` (kullanıcı–skin çoka çok), `toggle_favorite()` | Kartlarda ♥, "Yalnızca favorilerim" filtresi |
+| **Takas iptali ve geçersizlik** | `cancel_trade` procedure'ü; `envanter_takaslari_gecersiz_kil` trigger'ı, sahibi değişen eşyanın bekleyen tekliflerini `expired` yapar | "Teklifi geri çek" düğmesi, yeni durumlar |
+| **Denetim kaydı** | `denetim_kaydi` + genel `audit_row()` trigger fonksiyonu, değişiklikleri JSONB olarak 7 tabloda kaydeder; işlemi yapan kullanıcı da yazılır | Yönetim → Denetim kaydı (yalnızca değişen alanlar) |
 | **Raporlama** | `v_market_summary`, `v_skin_market_stats`, `v_user_collections`, `v_case_odds`, `v_category_summary` view'ları; `table_overview()` | Pazar özeti şeridi, skin detay sayfası ve fiyat grafiği, yönetim panosu |
 | **Şema belgeleri** | Bütün tablolar, önemli sütunlar, view ve fonksiyonlar için `COMMENT ON` açıklamaları | Yönetim → Veritabanı şeması (canlı `pg_catalog` gezgini) |
 | **SQL konsolu** | `READ ONLY` transaction, 3 sn `statement_timeout`, her zaman `ROLLBACK` | Yönetim → SQL konsolu, 12 hazır sorgu |
-| **Ayarlar** | `market_settings.daily_reward`, `streak_bonus`; `update_market_settings` procedure'ü | Yönetim panosunda ayar formu |
+| **Ayarlar** | `pazar_ayarlari.daily_reward`, `streak_bonus`; `update_market_settings` procedure'ü | Yönetim panosunda ayar formu |
 
 ## Visual Studio ile kurulum
 
@@ -83,66 +83,99 @@ Geliştirme dışında bağlantıyı `ConnectionStrings__SkinPazar` ortam deği�
 5. **Kasa açma.** Aylin ile Kasalar'dan **Başlangıç Kasası**'nı açın. Makara durunca çıkan eşya, nadirliği ve float değeri görünür. Envanterim'de yeni eşyayı, İşlem Geçmişi'nde **Kasa açma** nedenli −45,00 KP hareketini görün. Olasılıklar kasa sayfasında `v_case_odds` view'ından gelir.
 6. **Günlük ödül.** Üst menüdeki **🎁 Günlük ödül** düğmesine basın: 50 KP yüklenir ve düğme **🔥 1 gün** serisine dönüşür. Aynı gün ikinci deneme veritabanı tarafından reddedilir (`reward_claimed`). Seri arttıkça ödül her gün 10 KP büyür (en fazla 6 gün).
 7. **Favoriler ve skin sayfası.** Bir karttaki ♥ ile skini favorilere ekleyin, filtrede **Yalnızca favorilerim**'i işaretleyin. Skin adına tıklayınca istatistikler, satış geçmişi grafiği ve skinin çıktığı kasalar görünür.
-8. **Takasın geçersiz kalması.** Aylin, aynı eşyayla Bora'ya iki teklif göndersin. Bora birini kabul edince diğeri `inventory_expire_trades` trigger'ı ile **Geçersiz kaldı** durumuna geçer. Gönderen, bekleyen teklifini **Teklifi geri çek** ile iptal edebilir.
+8. **Takasın geçersiz kalması.** Aylin, aynı eşyayla Bora'ya iki teklif göndersin. Bora birini kabul edince diğeri `envanter_takaslari_gecersiz_kil` trigger'ı ile **Geçersiz kaldı** durumuna geçer. Gönderen, bekleyen teklifini **Teklifi geri çek** ile iptal edebilir.
 9. **Yönetim.** Yönetici ile bir deneme kategorisi ve skin ekleyin, düzenleyin ve önce skini, sonra kategoriyi silin. Envanterde kullanılan **Nebula** skinini silmeyi deneyerek ilişki koruması mesajını gösterin. Standart kullanıcılar Yönetim menüsünü görmez ve sayfaya erişemez. Aynı ekranda komisyon oranını değiştirin; **Denetim kaydı** sekmesinde eski ve yeni değeri, işlemi yapan yöneticiyle birlikte görün. **Veritabanı şeması** sekmesi tüm tabloları, sütunları, kısıtları, indeksleri, view'ları, procedure/fonksiyonları ve trigger'ları canlı listeler. **SQL konsolu**'nda hazır sorgulardan birini seçip çalıştırın; `DELETE` gibi yazma komutları salt okunur transaction tarafından reddedilir.
+
+## Türkçe tablo adları
+
+Sürüm 3 ile (`003_turkce_tablo_adlari.sql`) veritabanındaki bütün tablolar Türkçe adlarla anılır. Tablolar silinip yeniden yaratılmaz; `ALTER TABLE ... RENAME TO` ile yeniden adlandırılır, bu yüzden mevcut veriler, kimlikler ve ilişkiler olduğu gibi korunur. Kısıt, indeks, kimlik sekansı ve trigger adları da yeni tablo adına uyarlanır (ör. `ilanlar_pkey`, `envanter_esyalari_skin_id_fkey`, `kasalar_denetim`). View'lar tabloya OID ile bağlı olduğundan kendiliğinden yeni adları kullanır; tablo adı geçen 18 procedure/fonksiyon ise yeni adlarla yeniden oluşturulur. Denetim kaydındaki eski kayıtların tablo adları da çevrilir. Sütun, view ve procedure adları değişmedi. ASP.NET Identity tabloları uygulamada `ToTable(...)` ile Türkçe adlarına eşlenir.
+
+| Eski ad | Türkçe ad |
+|---|---|
+| `AspNetUsers` | `kullanicilar` |
+| `AspNetRoles` | `roller` |
+| `AspNetUserRoles` | `kullanici_rolleri` |
+| `AspNetUserClaims` | `kullanici_talepleri` |
+| `AspNetRoleClaims` | `rol_talepleri` |
+| `AspNetUserLogins` | `kullanici_girisleri` |
+| `AspNetUserTokens` | `kullanici_belirtecleri` |
+| `categories` | `kategoriler` |
+| `rarities` | `nadirlikler` |
+| `skins` | `skinler` |
+| `wear_conditions` | `asinma_durumlari` |
+| `wallets` | `cuzdanlar` |
+| `balance_movements` | `bakiye_hareketleri` |
+| `inventory_items` | `envanter_esyalari` |
+| `listings` | `ilanlar` |
+| `market_settings` | `pazar_ayarlari` |
+| `sales` | `satislar` |
+| `trade_offers` | `takas_teklifleri` |
+| `case_contents` | `kasa_icerikleri` |
+| `case_openings` | `kasa_acilislari` |
+| `cases` | `kasalar` |
+| `daily_rewards` | `gunluk_oduller` |
+| `favorites` | `favoriler` |
+| `audit_log` | `denetim_kaydi` |
+| `demo_seed` | `demo_verisi` |
+| `schema_versions` | `sema_surumleri` |
 
 ## Şema ve işlem kuralları
 
 ```mermaid
 erDiagram
-    AspNetUsers ||--|| wallets : "cüzdan"
-    wallets ||--o{ balance_movements : "hareket"
-    categories ||--o{ skins : "katalog"
-    rarities ||--o{ skins : "nadirlik"
-    cases ||--o{ case_contents : "içerik"
-    skins ||--o{ case_contents : "kasada"
-    cases ||--o{ case_openings : "açılış"
-    AspNetUsers ||--o{ case_openings : "açan"
-    inventory_items ||--o| case_openings : "çıkan eşya"
-    sales ||--o{ balance_movements : "kaynak"
-    case_openings ||--o{ balance_movements : "kaynak"
-    AspNetUsers ||--o{ daily_rewards : "günlük ödül"
-    AspNetUsers ||--o{ favorites : "favori"
-    skins ||--o{ favorites : "favorilenen"
-    AspNetUsers ||--o{ audit_log : "işlemi yapan"
-    skins ||--o{ inventory_items : "tekil eşya"
-    AspNetUsers ||--o{ inventory_items : "güncel sahip"
-    inventory_items ||--o{ listings : "ilan geçmişi"
-    AspNetUsers ||--o{ listings : "satıcı"
-    listings ||--o| sales : "satış"
-    AspNetUsers ||--o{ sales : "alıcı"
-    AspNetUsers ||--o{ trade_offers : "gönderen veya alıcı"
-    inventory_items ||--o{ trade_offers : "verilen veya istenen"
+    kullanicilar ||--|| cuzdanlar : "cüzdan"
+    cuzdanlar ||--o{ bakiye_hareketleri : "hareket"
+    kategoriler ||--o{ skinler : "katalog"
+    nadirlikler ||--o{ skinler : "nadirlik"
+    kasalar ||--o{ kasa_icerikleri : "içerik"
+    skinler ||--o{ kasa_icerikleri : "kasada"
+    kasalar ||--o{ kasa_acilislari : "açılış"
+    kullanicilar ||--o{ kasa_acilislari : "açan"
+    envanter_esyalari ||--o| kasa_acilislari : "çıkan eşya"
+    satislar ||--o{ bakiye_hareketleri : "kaynak"
+    kasa_acilislari ||--o{ bakiye_hareketleri : "kaynak"
+    kullanicilar ||--o{ gunluk_oduller : "günlük ödül"
+    kullanicilar ||--o{ favoriler : "favori"
+    skinler ||--o{ favoriler : "favorilenen"
+    kullanicilar ||--o{ denetim_kaydi : "işlemi yapan"
+    skinler ||--o{ envanter_esyalari : "tekil eşya"
+    kullanicilar ||--o{ envanter_esyalari : "güncel sahip"
+    envanter_esyalari ||--o{ ilanlar : "ilan geçmişi"
+    kullanicilar ||--o{ ilanlar : "satıcı"
+    ilanlar ||--o| satislar : "satış"
+    kullanicilar ||--o{ satislar : "alıcı"
+    kullanicilar ||--o{ takas_teklifleri : "gönderen veya alıcı"
+    envanter_esyalari ||--o{ takas_teklifleri : "verilen veya istenen"
 ```
 
-- **3NF.** Kategori adı `categories` tablosunda, skin adı ve görsel seçimi `skins` tablosunda tutulur. `inventory_items` tekil eşyanın sahibi, katalog referansı ve aşınmasını saklar. Satıcı ve geçmiş fiyat `listings` tablosundadır. Satış kaydı fiyatı kopyalamadan ilanın kimliğini, alıcıyı, işlem anını ve uygulanan parasal komisyonu saklar. Bakiye hareketinin işlem sonrası tutarı tarihsel bir değerdir.
+- **3NF.** Kategori adı `kategoriler` tablosunda, skin adı ve görsel seçimi `skinler` tablosunda tutulur. `envanter_esyalari` tekil eşyanın sahibi, katalog referansı ve aşınmasını saklar. Satıcı ve geçmiş fiyat `ilanlar` tablosundadır. Satış kaydı fiyatı kopyalamadan ilanın kimliğini, alıcıyı, işlem anını ve uygulanan parasal komisyonu saklar. Bakiye hareketinin işlem sonrası tutarı tarihsel bir değerdir.
 - **Kısıtlar.** PostgreSQL PK/FK/UNIQUE/CHECK kısıtları ilişki bütünlüğünü, kategori ve skin adlarının tekilliğini, aşınmanın 0–1 aralığını, pozitif fiyatı ve negatif olmayan bakiyeyi korur. Kısmi UNIQUE indeks, tekil eşya başına bir aktif ilana izin verir. Koruyucu FK'ler kullanılan katalog kayıtlarının silinmesini engeller. Para ve aşınma PostgreSQL'de `NUMERIC`, C# tarafında `decimal` olarak işlenir.
-- **Satış.** `buy_listing`, `inventory_items`, `listings`, `wallets`, `market_settings` ve `sales` ile çalışır. İlan ve eşya kilit altında yeniden okunur, cüzdanlar kullanıcı kimliği sırasıyla kilitlenir. `market_settings.commission_rate` tek oran kaynağıdır (demo %5). Procedure oranı uygulayıp komisyonu `sales.commission` olarak ayırır ve satıcıya net tutarı yükler. Uygulama, geçmiş ekranında kaydedilen fiyat ve komisyonu kullanır.
-- **Takas.** `send_trade`, `accept_trade` ve `reject_trade` teklifleri `trade_offers` tablosunda yönetir. Gönderme ve kabul, iki `inventory_items` satırını kimlik sırasıyla kilitler ve `listings` tablosunda aktif ilan kontrolü yapar. Kabulde iki sahiplik ve teklif durumu aynı transaction'da güncellenir.
+- **Satış.** `buy_listing`, `envanter_esyalari`, `ilanlar`, `cuzdanlar`, `pazar_ayarlari` ve `satislar` ile çalışır. İlan ve eşya kilit altında yeniden okunur, cüzdanlar kullanıcı kimliği sırasıyla kilitlenir. `pazar_ayarlari.commission_rate` tek oran kaynağıdır (demo %5). Procedure oranı uygulayıp komisyonu `satislar.commission` olarak ayırır ve satıcıya net tutarı yükler. Uygulama, geçmiş ekranında kaydedilen fiyat ve komisyonu kullanır.
+- **Takas.** `send_trade`, `accept_trade` ve `reject_trade` teklifleri `takas_teklifleri` tablosunda yönetir. Gönderme ve kabul, iki `envanter_esyalari` satırını kimlik sırasıyla kilitler ve `ilanlar` tablosunda aktif ilan kontrolü yapar. Kabulde iki sahiplik ve teklif durumu aynı transaction'da güncellenir.
 - **İlanlar.** `create_listing` ve `manage_listing`, sahipliği denetlerken aynı envanter satırı kilidini alır. Böylece fiyat değişikliği ve ilan verme/kaldırma, satın alma ve takasla tutarlı çalışır. Satın alma isteği gösterilen fiyatı gönderir ve procedure güncel fiyat değiştiyse işlemi reddeder.
-- **Kasa açma.** `open_case` kasayı ve cüzdanı kilitler, bakiyeyi kontrol eder, `ORDER BY -ln(1 - random()) / weight LIMIT 1` ile ağırlığa orantılı bir skin seçer (Efraimidis–Spirakis yöntemi), `random()²` ile float üretir, `inventory_items` ve `case_openings` satırlarını ekler ve bakiyeyi düşer. Ödenen fiyat, kasa fiyatı sonradan değişebileceği için `case_openings.price_paid` olarak tarihsel tutulur. 1000 açılışlık denemede çıkma oranları tanımlı olasılıklara ±%2 içinde uydu.
+- **Kasa açma.** `open_case` kasayı ve cüzdanı kilitler, bakiyeyi kontrol eder, `ORDER BY -ln(1 - random()) / weight LIMIT 1` ile ağırlığa orantılı bir skin seçer (Efraimidis–Spirakis yöntemi), `random()²` ile float üretir, `envanter_esyalari` ve `kasa_acilislari` satırlarını ekler ve bakiyeyi düşer. Ödenen fiyat, kasa fiyatı sonradan değişebileceği için `kasa_acilislari.price_paid` olarak tarihsel tutulur. 1000 açılışlık denemede çıkma oranları tanımlı olasılıklara ±%2 içinde uydu.
 - **Oturum bağlamı.** `set_actor` ve `set_movement`, `set_config(..., true)` ile yalnızca o transaction'da geçerli ayarlar yazar. `log_balance` ve `audit_row` trigger'ları bu ayarları okuyarak hareketin nedenini, kaynağını ve işlemi yapan kullanıcıyı kaydeder.
-- **Aşınma durumları.** `wear_conditions` aralıkları `numrange` üzerinde `EXCLUDE USING gist (... WITH &&)` kısıtıyla çakışamaz. Eşyanın durumu saklanmaz, float değerinden hesaplanır; böylece tekrar eden veri oluşmaz.
-- **Trigger'lar.** `users_open_wallet`, `AspNetUsers` kaydı oluştuğunda `wallets` satırını açar. `wallets_log_balance`, bakiye değişince `balance_movements` tablosuna farkı, yeni bakiyeyi, nedeni ve kaynak kaydı yazar. `inventory_expire_trades`, sahibi değişen eşyanın bekleyen tekliflerini geçersiz kılar. `*_audit` trigger'ları katalog, ilan, takas, kasa ve ayar değişikliklerini `audit_log` tablosuna yazar. Satın alma başarısız olduğunda bu hareketler, devir ve satış kaydı işlemle birlikte geri alınır.
+- **Aşınma durumları.** `asinma_durumlari` aralıkları `numrange` üzerinde `EXCLUDE USING gist (... WITH &&)` kısıtıyla çakışamaz. Eşyanın durumu saklanmaz, float değerinden hesaplanır; böylece tekrar eden veri oluşmaz.
+- **Trigger'lar.** `kullanicilar_cuzdan_ac`, `kullanicilar` kaydı oluştuğunda `cuzdanlar` satırını açar. `cuzdanlar_bakiye_kaydi`, bakiye değişince `bakiye_hareketleri` tablosuna farkı, yeni bakiyeyi, nedeni ve kaynak kaydı yazar. `envanter_takaslari_gecersiz_kil`, sahibi değişen eşyanın bekleyen tekliflerini geçersiz kılar. `*_audit` trigger'ları katalog, ilan, takas, kasa ve ayar değişikliklerini `denetim_kaydi` tablosuna yazar. Satın alma başarısız olduğunda bu hareketler, devir ve satış kaydı işlemle birlikte geri alınır.
 
 ### PostgreSQL'de gösterim
 
-pgAdmin'in **Schemas → skin_pazar → Tables / Procedures / Functions** düğümleri ve `wallets` altındaki **Triggers** üzerinden yapıları açabilirsiniz. İşlem Geçmişi ekranındaki hareketleri şu sorgularla karşılaştırın.
+pgAdmin'in **Schemas → skin_pazar → Tables / Procedures / Functions** düğümleri ve `cuzdanlar` altındaki **Triggers** üzerinden yapıları açabilirsiniz. İşlem Geçmişi ekranındaki hareketleri şu sorgularla karşılaştırın.
 
 ```sql
 SELECT pg_get_functiondef('skin_pazar.buy_listing(integer,text,numeric)'::regprocedure);
 SELECT pg_get_functiondef('skin_pazar.accept_trade(integer,text)'::regprocedure);
 SELECT pg_get_triggerdef(oid) FROM pg_trigger
-WHERE tgrelid = 'skin_pazar.wallets'::regclass AND tgname = 'wallets_log_balance';
+WHERE tgrelid = 'skin_pazar.cuzdanlar'::regclass AND tgname = 'cuzdanlar_bakiye_kaydi';
 
 SELECT s.id, l.item_id, l.price, s.commission, s.created_at
-FROM skin_pazar.sales AS s
-JOIN skin_pazar.listings AS l ON l.id = s.listing_id
+FROM skin_pazar.satislar AS s
+JOIN skin_pazar.ilanlar AS l ON l.id = s.listing_id
 ORDER BY s.id DESC;
 
 SELECT "DisplayName", reason, delta, balance_after, sale_id, case_opening_id, created_at
-FROM skin_pazar.balance_movements AS m
-JOIN skin_pazar."AspNetUsers" AS u ON u."Id" = m.user_id
+FROM skin_pazar.bakiye_hareketleri AS m
+JOIN skin_pazar.kullanicilar AS u ON u."Id" = m.user_id
 ORDER BY m.id DESC;
 
 SELECT * FROM skin_pazar.v_case_odds ORDER BY case_id, chance_percent DESC;
@@ -164,6 +197,7 @@ Sürüm 2 migration'ı, sürüm 1 verisi bulunan bir veritabanında ve boş bir 
 - [SkinPazar.sln](SkinPazar.sln) Visual Studio çözümü.
 - [001_initial.sql](SkinPazar.Web/Database/001_initial.sql) Şema, kısıtlar, procedure'ler ve trigger'lar.
 - [002_kasa_ve_raporlar.sql](SkinPazar.Web/Database/002_kasa_ve_raporlar.sql) Kasa, nadirlik, aşınma durumu, günlük ödül, favori, denetim kaydı, view'lar ve açıklamalar.
+- [003_turkce_tablo_adlari.sql](SkinPazar.Web/Database/003_turkce_tablo_adlari.sql) Tabloları, kısıtları, indeksleri ve trigger'ları verileri koruyarak Türkçe adlarına taşır.
 - [ornek_sorgular.sql](SkinPazar.Web/Database/ornek_sorgular.sql) pgAdmin veya psql için gösterim sorguları.
 - [DatabaseSetup.cs](SkinPazar.Web/Data/DatabaseSetup.cs) Sürümlü şema kurulumu ve geliştirme verileri.
 - [Services](SkinPazar.Web/Services) Uygulama iş akışları, Identity ve SQL çağrıları.

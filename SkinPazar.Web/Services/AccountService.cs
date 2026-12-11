@@ -46,7 +46,7 @@ public sealed class AccountService(MarketDbContext db, UserManager<AppUser> user
 
     public async Task<RewardStatus> GetRewardStatusAsync(string userId) =>
         (await db.Database.SqlQuery<RewardStatus>($"""
-            SELECT EXISTS (SELECT 1 FROM skin_pazar.daily_rewards
+            SELECT EXISTS (SELECT 1 FROM skin_pazar.gunluk_oduller
                            WHERE user_id = {userId} AND reward_date = skin_pazar.local_today()) AS "ClaimedToday",
                    skin_pazar.reward_streak({userId}) AS "Streak"
             """).ToListAsync()).Single();

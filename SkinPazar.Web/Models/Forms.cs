@@ -303,7 +303,7 @@ public static class Ui
         ["pulse"] = "Pembe enerji tabancası"
     };
 
-    // Uygulama açılırken wear_conditions tablosundan yüklenir.
+    // Uygulama açılırken asinma_durumlari tablosundan yüklenir.
     public static IReadOnlyList<WearCondition> Conditions { get; set; } = [];
 
     public static WearCondition? Condition(decimal wear) => Conditions.FirstOrDefault(c =>

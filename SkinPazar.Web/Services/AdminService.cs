@@ -17,7 +17,7 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
         var settings = (await db.Database.SqlQuery<SettingsForm>($"""
             SELECT round(commission_rate * 100, 2) AS "CommissionPercent",
                    daily_reward AS "DailyReward", streak_bonus AS "StreakBonus"
-            FROM skin_pazar.market_settings WHERE id = 1
+            FROM skin_pazar.pazar_ayarlari WHERE id = 1
             """).ToListAsync()).Single();
 
         var collectors = await db.Database.SqlQuery<UserCollection>($"""
@@ -121,15 +121,15 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
             SELECT a.id AS "Id", a.table_name AS "TableName", a.operation AS "Operation", a.row_key AS "RowKey",
                    u."DisplayName" AS "Actor", a.old_data::text AS "OldData", a.new_data::text AS "NewData",
                    a.changed_at AS "ChangedAt"
-            FROM skin_pazar.audit_log AS a
-            LEFT JOIN skin_pazar."AspNetUsers" AS u ON u."Id" = a.actor_id
+            FROM skin_pazar.denetim_kaydi AS a
+            LEFT JOIN skin_pazar.kullanicilar AS u ON u."Id" = a.actor_id
             WHERE ({filter} = '' OR a.table_name = {filter})
             ORDER BY a.id DESC
             LIMIT 150
             """).ToListAsync();
 
         var tables = await db.Database.SqlQuery<string>($"""
-            SELECT DISTINCT table_name AS "Value" FROM skin_pazar.audit_log ORDER BY 1
+            SELECT DISTINCT table_name AS "Value" FROM skin_pazar.denetim_kaydi ORDER BY 1
             """).ToListAsync();
         return new(rows, table, tables);
     }
@@ -232,13 +232,13 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
         new("Skin piyasa istatistikleri", "SELECT skin_name, rarity_name, items_in_circulation, active_listings,\n       lowest_price, sales_count, avg_sale_price\nFROM v_skin_market_stats\nORDER BY sales_count DESC, lowest_price"),
         new("Kasa olasılıkları (pencere fonksiyonu)", "SELECT case_name, skin_name, rarity_name, weight, chance_percent\nFROM v_case_odds\nORDER BY case_id, chance_percent DESC"),
         new("Koleksiyon değerleri", "SELECT display_name, item_count, estimated_value, balance\nFROM v_user_collections\nORDER BY estimated_value DESC"),
-        new("Bakiye hareketleri ve nedenleri", "SELECT u.\"DisplayName\", m.reason, m.delta, m.balance_after, m.sale_id,\n       m.case_opening_id, m.created_at\nFROM balance_movements AS m\nJOIN \"AspNetUsers\" AS u ON u.\"Id\" = m.user_id\nORDER BY m.id DESC\nLIMIT 30"),
-        new("Kim kimden ne aldı?", "SELECT sa.id, sk.name AS skin, seller.\"DisplayName\" AS satici,\n       buyer.\"DisplayName\" AS alici, l.price, sa.commission, sa.created_at\nFROM sales AS sa\nJOIN listings AS l ON l.id = sa.listing_id\nJOIN inventory_items AS i ON i.id = l.item_id\nJOIN skins AS sk ON sk.id = i.skin_id\nJOIN \"AspNetUsers\" AS seller ON seller.\"Id\" = l.seller_id\nJOIN \"AspNetUsers\" AS buyer ON buyer.\"Id\" = sa.buyer_id\nORDER BY sa.id DESC"),
-        new("Aşınma durumuna göre eşyalar", "SELECT w.name AS durum, w.min_wear, w.max_wear, count(i.id) AS esya_sayisi\nFROM wear_conditions AS w\nLEFT JOIN inventory_items AS i ON wear_condition_of(i.wear) = w.code\nGROUP BY w.code, w.name, w.min_wear, w.max_wear\nORDER BY w.min_wear"),
-        new("Nadirlik dağılımı", "SELECT r.name AS nadirlik, r.color, count(DISTINCT s.id) AS skin, count(i.id) AS esya\nFROM rarities AS r\nLEFT JOIN skins AS s ON s.rarity_id = r.id\nLEFT JOIN inventory_items AS i ON i.skin_id = s.id\nGROUP BY r.id\nORDER BY r.sort_order"),
-        new("Günlük ödül serileri", "SELECT u.\"DisplayName\", count(*) AS gun, sum(d.amount) AS toplam,\n       reward_streak(u.\"Id\") AS guncel_seri\nFROM daily_rewards AS d\nJOIN \"AspNetUsers\" AS u ON u.\"Id\" = d.user_id\nGROUP BY u.\"Id\"\nORDER BY toplam DESC"),
-        new("Son denetim kayıtları (JSONB)", "SELECT table_name, operation, row_key, new_data ->> 'status' AS yeni_durum,\n       old_data ->> 'price' AS eski_fiyat, new_data ->> 'price' AS yeni_fiyat, changed_at\nFROM audit_log\nORDER BY id DESC\nLIMIT 20"),
-        new("Pazar sorgusunun planı", "EXPLAIN SELECT l.id, l.price\nFROM listings AS l\nWHERE l.status = 'active'\nORDER BY l.price"),
+        new("Bakiye hareketleri ve nedenleri", "SELECT u.\"DisplayName\", m.reason, m.delta, m.balance_after, m.sale_id,\n       m.case_opening_id, m.created_at\nFROM bakiye_hareketleri AS m\nJOIN kullanicilar AS u ON u.\"Id\" = m.user_id\nORDER BY m.id DESC\nLIMIT 30"),
+        new("Kim kimden ne aldı?", "SELECT sa.id, sk.name AS skin, seller.\"DisplayName\" AS satici,\n       buyer.\"DisplayName\" AS alici, l.price, sa.commission, sa.created_at\nFROM satislar AS sa\nJOIN ilanlar AS l ON l.id = sa.listing_id\nJOIN envanter_esyalari AS i ON i.id = l.item_id\nJOIN skinler AS sk ON sk.id = i.skin_id\nJOIN kullanicilar AS seller ON seller.\"Id\" = l.seller_id\nJOIN kullanicilar AS buyer ON buyer.\"Id\" = sa.buyer_id\nORDER BY sa.id DESC"),
+        new("Aşınma durumuna göre eşyalar", "SELECT w.name AS durum, w.min_wear, w.max_wear, count(i.id) AS esya_sayisi\nFROM asinma_durumlari AS w\nLEFT JOIN envanter_esyalari AS i ON wear_condition_of(i.wear) = w.code\nGROUP BY w.code, w.name, w.min_wear, w.max_wear\nORDER BY w.min_wear"),
+        new("Nadirlik dağılımı", "SELECT r.name AS nadirlik, r.color, count(DISTINCT s.id) AS skin, count(i.id) AS esya\nFROM nadirlikler AS r\nLEFT JOIN skinler AS s ON s.rarity_id = r.id\nLEFT JOIN envanter_esyalari AS i ON i.skin_id = s.id\nGROUP BY r.id\nORDER BY r.sort_order"),
+        new("Günlük ödül serileri", "SELECT u.\"DisplayName\", count(*) AS gun, sum(d.amount) AS toplam,\n       reward_streak(u.\"Id\") AS guncel_seri\nFROM gunluk_oduller AS d\nJOIN kullanicilar AS u ON u.\"Id\" = d.user_id\nGROUP BY u.\"Id\"\nORDER BY toplam DESC"),
+        new("Son denetim kayıtları (JSONB)", "SELECT table_name, operation, row_key, new_data ->> 'status' AS yeni_durum,\n       old_data ->> 'price' AS eski_fiyat, new_data ->> 'price' AS yeni_fiyat, changed_at\nFROM denetim_kaydi\nORDER BY id DESC\nLIMIT 20"),
+        new("Pazar sorgusunun planı", "EXPLAIN SELECT l.id, l.price\nFROM ilanlar AS l\nWHERE l.status = 'active'\nORDER BY l.price"),
         new("Tablolar ve satır sayıları", "SELECT * FROM table_overview()")
     ];
 }

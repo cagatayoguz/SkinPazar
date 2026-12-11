@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SkinPazar.Web.Models;
@@ -28,20 +29,29 @@ public sealed class MarketDbContext(DbContextOptions<MarketDbContext> options) :
         builder.HasDefaultSchema("skin_pazar");
         builder.Entity<AppUser>().Property(u => u.DisplayName).HasMaxLength(50).IsRequired();
 
-        Map<Category>(builder, "categories");
-        Map<Rarity>(builder, "rarities");
-        Map<WearCondition>(builder, "wear_conditions");
-        Map<Skin>(builder, "skins");
-        Map<InventoryItem>(builder, "inventory_items");
-        Map<Listing>(builder, "listings");
-        Map<Wallet>(builder, "wallets");
-        Map<BalanceMovement>(builder, "balance_movements");
-        Map<Sale>(builder, "sales");
-        Map<TradeOffer>(builder, "trade_offers");
-        Map<GameCase>(builder, "cases");
-        Map<CaseContent>(builder, "case_contents");
-        Map<CaseOpening>(builder, "case_openings");
-        Map<Favorite>(builder, "favorites");
+        // ASP.NET Identity tabloları da Türkçe adlarıyla eşlenir (sütun adları Identity'nin kendisidir).
+        builder.Entity<AppUser>().ToTable("kullanicilar");
+        builder.Entity<IdentityRole>().ToTable("roller");
+        builder.Entity<IdentityUserRole<string>>().ToTable("kullanici_rolleri");
+        builder.Entity<IdentityUserClaim<string>>().ToTable("kullanici_talepleri");
+        builder.Entity<IdentityRoleClaim<string>>().ToTable("rol_talepleri");
+        builder.Entity<IdentityUserLogin<string>>().ToTable("kullanici_girisleri");
+        builder.Entity<IdentityUserToken<string>>().ToTable("kullanici_belirtecleri");
+
+        Map<Category>(builder, "kategoriler");
+        Map<Rarity>(builder, "nadirlikler");
+        Map<WearCondition>(builder, "asinma_durumlari");
+        Map<Skin>(builder, "skinler");
+        Map<InventoryItem>(builder, "envanter_esyalari");
+        Map<Listing>(builder, "ilanlar");
+        Map<Wallet>(builder, "cuzdanlar");
+        Map<BalanceMovement>(builder, "bakiye_hareketleri");
+        Map<Sale>(builder, "satislar");
+        Map<TradeOffer>(builder, "takas_teklifleri");
+        Map<GameCase>(builder, "kasalar");
+        Map<CaseContent>(builder, "kasa_icerikleri");
+        Map<CaseOpening>(builder, "kasa_acilislari");
+        Map<Favorite>(builder, "favoriler");
 
         builder.Entity<Wallet>().HasKey(w => w.UserId);
         builder.Entity<WearCondition>().HasKey(c => c.Code);

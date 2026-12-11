@@ -684,7 +684,7 @@ COMMENT ON TABLE daily_rewards IS 'Günlük ödül talepleri; kullanıcı başı
 COMMENT ON TABLE favorites IS 'Kullanıcıların favori skinleri (çoka çok)';
 COMMENT ON TABLE audit_log IS 'Katalog, ilan, takas, kasa ve ayar değişikliklerinin JSONB denetim kaydı';
 COMMENT ON TABLE demo_seed IS 'Demo verisi yükleme adımlarının kaydı';
-COMMENT ON TABLE schema_versions IS 'Uygulanan şema sürümleri (migration)';
+COMMENT ON TABLE sema_surumleri IS 'Uygulanan şema sürümleri (migration)';
 
 COMMENT ON COLUMN inventory_items.wear IS 'Aşınma (float) 0–1 arası; küçük değer daha temiz';
 COMMENT ON COLUMN listings.status IS 'active, sold veya cancelled';

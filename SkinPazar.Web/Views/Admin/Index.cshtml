@@ -10,14 +10,14 @@
 <partial name="_AdminTabs" />
 
 <div class="tile-grid">
-    <div class="tile"><span>Oyuncu</span><strong>@Ui.Number(s.UserCount)</strong><small>AspNetUsers</small></div>
-    <div class="tile"><span>Eşya</span><strong>@Ui.Number(s.ItemCount)</strong><small>inventory_items</small></div>
-    <div class="tile"><span>Aktif ilan</span><strong>@Ui.Number(s.ActiveListingCount)</strong><small>listings</small></div>
+    <div class="tile"><span>Oyuncu</span><strong>@Ui.Number(s.UserCount)</strong><small>kullanicilar</small></div>
+    <div class="tile"><span>Eşya</span><strong>@Ui.Number(s.ItemCount)</strong><small>envanter_esyalari</small></div>
+    <div class="tile"><span>Aktif ilan</span><strong>@Ui.Number(s.ActiveListingCount)</strong><small>ilanlar</small></div>
     <div class="tile"><span>Satış</span><strong>@Ui.Number(s.SaleCount)</strong><small>@Ui.Money(s.SalesVolume) KP hacim</small></div>
-    <div class="tile accent"><span>Komisyon geliri</span><strong>@Ui.Money(s.CommissionTotal)</strong><small>KP · sales.commission</small></div>
+    <div class="tile accent"><span>Komisyon geliri</span><strong>@Ui.Money(s.CommissionTotal)</strong><small>KP · satislar.commission</small></div>
     <div class="tile"><span>Kasa açılışı</span><strong>@Ui.Number(s.CaseOpeningCount)</strong><small>@Ui.Money(s.CaseRevenue) KP gelir</small></div>
-    <div class="tile"><span>Bekleyen takas</span><strong>@Ui.Number(s.PendingTradeCount)</strong><small>trade_offers</small></div>
-    <div class="tile"><span>Toplam bakiye</span><strong>@Ui.Money(s.TotalBalance)</strong><small>KP · wallets</small></div>
+    <div class="tile"><span>Bekleyen takas</span><strong>@Ui.Number(s.PendingTradeCount)</strong><small>takas_teklifleri</small></div>
+    <div class="tile"><span>Toplam bakiye</span><strong>@Ui.Money(s.TotalBalance)</strong><small>KP · cuzdanlar</small></div>
 </div>
 <p class="source-note">Kaynak: <code>SELECT * FROM skin_pazar.v_market_summary;</code></p>
 

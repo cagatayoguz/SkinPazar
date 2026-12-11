@@ -15,7 +15,8 @@ public sealed class DatabaseSetup(
     private static readonly (int Version, string File)[] Migrations =
     [
         (1, "001_initial.sql"),
-        (2, "002_kasa_ve_raporlar.sql")
+        (2, "002_kasa_ve_raporlar.sql"),
+        (3, "003_turkce_tablo_adlari.sql")
     ];
 
     public async Task InitializeAsync(bool seedDemo)
@@ -55,7 +56,10 @@ public sealed class DatabaseSetup(
         command.CommandText = """
             SELECT pg_advisory_xact_lock(311, 1);
             CREATE SCHEMA IF NOT EXISTS skin_pazar;
-            CREATE TABLE IF NOT EXISTS skin_pazar.schema_versions (
+            -- Sürüm tablosu Türkçe adına taşınır (003 öncesi kurulan veritabanları için).
+            ALTER TABLE IF EXISTS skin_pazar.schema_versions RENAME TO sema_surumleri;
+            ALTER INDEX IF EXISTS skin_pazar.schema_versions_pkey RENAME TO sema_surumleri_pkey;
+            CREATE TABLE IF NOT EXISTS skin_pazar.sema_surumleri (
                 version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now()
             );
             """;
@@ -63,7 +67,7 @@ public sealed class DatabaseSetup(
 
         foreach (var (version, file) in Migrations)
         {
-            command.CommandText = $"SELECT EXISTS (SELECT 1 FROM skin_pazar.schema_versions WHERE version = {version})";
+            command.CommandText = $"SELECT EXISTS (SELECT 1 FROM skin_pazar.sema_surumleri WHERE version = {version})";
             if (await command.ExecuteScalarAsync() is true)
                 continue;
 
@@ -73,14 +77,14 @@ public sealed class DatabaseSetup(
             using var reader = new StreamReader(stream);
             command.CommandText = await reader.ReadToEndAsync();
             await command.ExecuteNonQueryAsync();
-            command.CommandText = $"INSERT INTO skin_pazar.schema_versions (version) VALUES ({version})";
+            command.CommandText = $"INSERT INTO skin_pazar.sema_surumleri (version) VALUES ({version})";
             await command.ExecuteNonQueryAsync();
         }
         await transaction.CommitAsync();
     }
 
     private async Task<bool> SeedDoneAsync(int step) =>
-        await db.Database.SqlQuery<int>($"SELECT id AS \"Value\" FROM skin_pazar.demo_seed WHERE id = {step}")
+        await db.Database.SqlQuery<int>($"SELECT id AS \"Value\" FROM skin_pazar.demo_verisi WHERE id = {step}")
             .ToListAsync() is { Count: > 0 };
 
     private async Task SeedDemoAsync()
@@ -92,7 +96,7 @@ public sealed class DatabaseSetup(
         // Başlangıç bakiyeleri "deposit" nedeniyle hareket olarak kaydedilir.
         await db.Database.ExecuteSqlRawAsync("SELECT skin_pazar.set_movement('deposit', NULL, NULL)");
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE skin_pazar.wallets SET balance = CASE
+            UPDATE skin_pazar.cuzdanlar SET balance = CASE
                 WHEN user_id = {aylin.Id} THEN 1250.00
                 WHEN user_id = {bora.Id} THEN 1050.00
                 ELSE 50000.00 END
@@ -131,20 +135,20 @@ public sealed class DatabaseSetup(
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"CALL skin_pazar.create_listing({item.Id}, {item.OwnerId}, {price})");
 
-        await db.Database.ExecuteSqlRawAsync("INSERT INTO skin_pazar.demo_seed (id) VALUES (1)");
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO skin_pazar.demo_verisi (id) VALUES (1)");
     }
 
     // Kasalar mevcut demo skinlerine adlarıyla bağlanır; eski kurulumlara da eklenebilir.
     private async Task SeedCasesAsync()
     {
         await db.Database.ExecuteSqlRawAsync("""
-            INSERT INTO skin_pazar.cases (name, description, price, color) VALUES
+            INSERT INTO skin_pazar.kasalar (name, description, price, color) VALUES
                 ('Başlangıç Kasası', 'Her kategoriden bir parça. İlk kasanı burada aç.', 45.00, '#8ce5bc'),
                 ('Mor Rüya Kasası', 'Mor ve pembe tonlarda enerji silahları.', 120.00, '#b48cff'),
                 ('Efsane Kasası', 'Nadir Özel bıçak ve eldivenler için en yüksek şans.', 350.00, '#e4ae39')
             ON CONFLICT DO NOTHING;
 
-            INSERT INTO skin_pazar.case_contents (case_id, skin_id, weight)
+            INSERT INTO skin_pazar.kasa_icerikleri (case_id, skin_id, weight)
             SELECT c.id, s.id, w.weight
             FROM (VALUES
                 ('Başlangıç Kasası', 'Derin Akıntı', 400), ('Başlangıç Kasası', 'Pembe Frekans', 250),
@@ -155,11 +159,11 @@ public sealed class DatabaseSetup(
                 ('Efsane Kasası', 'Kızıl Kıvılcım', 350), ('Efsane Kasası', 'Nebula', 300),
                 ('Efsane Kasası', 'Gece Yarası', 200), ('Efsane Kasası', 'Zümrüt Pençe', 150)
             ) AS w (case_name, skin_name, weight)
-            JOIN skin_pazar.cases AS c ON c.name = w.case_name
-            JOIN skin_pazar.skins AS s ON s.name = w.skin_name
+            JOIN skin_pazar.kasalar AS c ON c.name = w.case_name
+            JOIN skin_pazar.skinler AS s ON s.name = w.skin_name
             ON CONFLICT DO NOTHING;
 
-            INSERT INTO skin_pazar.demo_seed (id) VALUES (2);
+            INSERT INTO skin_pazar.demo_verisi (id) VALUES (2);
             """);
     }
 
