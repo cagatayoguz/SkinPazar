@@ -1,11 +1,12 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using SkinPazar.Web.Data;
 using SkinPazar.Web.Models;
 
 namespace SkinPazar.Web.Services;
 
+// Katalog listelemesi EF ile okunur; ekleme, güncelleme ve silme işlemlerinin
+// tamamı veritabanındaki stored procedure'ler ile yapılır.
 public sealed class CatalogService(MarketDbContext db, IHttpContextAccessor http)
 {
     public async Task<CatalogPage> BrowseAsync() => new(await CategoriesAsync(),
@@ -17,81 +18,31 @@ public sealed class CatalogService(MarketDbContext db, IHttpContextAccessor http
     public Task<List<Rarity>> RaritiesAsync() =>
         db.Rarities.AsNoTracking().OrderBy(r => r.SortOrder).ToListAsync();
 
-    public Task<Category?> FindCategoryAsync(int id) => db.Categories.FindAsync(id).AsTask();
-    public Task<Skin?> FindSkinAsync(int id) => db.Skins.FindAsync(id).AsTask();
+    public Task<Category?> FindCategoryAsync(int id) => db.Categories.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
+    public Task<Skin?> FindSkinAsync(int id) => db.Skins.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id);
 
-    public async Task<string?> SaveCategoryAsync(Category? category, CategoryForm form)
-    {
-        if (category is null)
-        {
-            category = new Category();
-            db.Categories.Add(category);
-        }
-        category.Name = form.Name.Trim();
-        return await SaveAsync("Bu adı taşıyan bir kategori zaten var.",
-            "Bu kategoriye bağlı skinler var. Önce bu skinlerin kategorisini değiştirin.");
-    }
+    public Task<string?> SaveCategoryAsync(Category? category, CategoryForm form) => category is null
+        ? MarketService.ExecuteAsync(db, $"CALL skin_pazar.kategori_ekle({Actor}, {form.Name})")
+        : MarketService.ExecuteAsync(db, $"CALL skin_pazar.kategori_guncelle({Actor}, {category.Id}, {form.Name})");
 
-    public async Task<string?> SaveSkinAsync(Skin? skin, SkinForm form)
+    public Task<string?> DeleteCategoryAsync(Category category) =>
+        MarketService.ExecuteAsync(db, $"CALL skin_pazar.kategori_sil({Actor}, {category.Id})");
+
+    public Task<string?> SaveSkinAsync(Skin? skin, SkinForm form)
     {
         if (!Ui.Images.ContainsKey(form.ImageKey))
-            return "Geçerli bir demo görseli seçin.";
-        if (!await db.Categories.AnyAsync(c => c.Id == form.CategoryId))
-            return "Seçtiğiniz kategori artık mevcut değil.";
-        if (!await db.Rarities.AnyAsync(r => r.Id == form.RarityId))
-            return "Seçtiğiniz nadirlik mevcut değil.";
+            return Task.FromResult<string?>("Geçerli bir demo görseli seçin.");
 
-        if (skin is null)
-        {
-            skin = new Skin();
-            db.Skins.Add(skin);
-        }
-        (skin.Name, skin.CategoryId, skin.RarityId, skin.ImageKey) =
-            (form.Name.Trim(), form.CategoryId, form.RarityId, form.ImageKey);
-        return await SaveAsync("Bu adı taşıyan bir skin zaten var.", "Seçtiğiniz kategori veya nadirlik artık mevcut değil.");
+        int rarity = form.RarityId;
+        return skin is null
+            ? MarketService.ExecuteAsync(db,
+                $"CALL skin_pazar.skin_ekle({Actor}, {form.Name}, {form.CategoryId}, {rarity}, {form.ImageKey})")
+            : MarketService.ExecuteAsync(db,
+                $"CALL skin_pazar.skin_guncelle({Actor}, {skin.Id}, {form.Name}, {form.CategoryId}, {rarity}, {form.ImageKey})");
     }
 
-    public Task<string?> DeleteCategoryAsync(Category category)
-    {
-        db.Categories.Remove(category);
-        return SaveAsync("", "Bu kategoriye bağlı skinler var. Önce bu skinlerin kategorisini değiştirin.");
-    }
+    public Task<string?> DeleteSkinAsync(Skin skin) =>
+        MarketService.ExecuteAsync(db, $"CALL skin_pazar.skin_sil({Actor}, {skin.Id})");
 
-    public Task<string?> DeleteSkinAsync(Skin skin)
-    {
-        db.Skins.Remove(skin);
-        return SaveAsync("", "Bu skin envanterde, bir kasada veya işlem geçmişinde kullanıldığı için silinemez.");
-    }
-
-    // Değişiklik, yöneticinin kimliği denetim kaydına yazılacak şekilde tek transaction'da kaydedilir.
-    private async Task<string?> SaveAsync(string duplicateMessage, string referenceMessage)
-    {
-        try
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            var actor = http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT skin_pazar.set_actor({actor})");
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
-            return null;
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return "Kayıt başka bir oturumda silindi. Listeyi yenileyip tekrar deneyin.";
-        }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return duplicateMessage;
-        }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation })
-        {
-            return referenceMessage;
-        }
-        finally
-        {
-            db.ChangeTracker.Clear();
-        }
-    }
+    private string Actor => http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 }

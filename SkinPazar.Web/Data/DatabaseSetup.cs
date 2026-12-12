@@ -16,7 +16,8 @@ public sealed class DatabaseSetup(
     [
         (1, "001_initial.sql"),
         (2, "002_kasa_ve_raporlar.sql"),
-        (3, "003_turkce_tablo_adlari.sql")
+        (3, "003_turkce_tablo_adlari.sql"),
+        (4, "004_crud_ve_raporlar.sql")
     ];
 
     public async Task InitializeAsync(bool seedDemo)
@@ -94,7 +95,7 @@ public sealed class DatabaseSetup(
         var admin = await CreateDemoUserAsync("yonetici@demo.test", "Demo Yönetici", Roles.Admin);
 
         // Başlangıç bakiyeleri "deposit" nedeniyle hareket olarak kaydedilir.
-        await db.Database.ExecuteSqlRawAsync("SELECT skin_pazar.set_movement('deposit', NULL, NULL)");
+        await db.Database.ExecuteSqlRawAsync("SELECT skin_pazar.hareket_nedeni_ayarla('deposit', NULL, NULL)");
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE skin_pazar.cuzdanlar SET balance = CASE
                 WHEN user_id = {aylin.Id} THEN 1250.00
@@ -102,7 +103,7 @@ public sealed class DatabaseSetup(
                 ELSE 50000.00 END
             WHERE user_id IN ({aylin.Id}, {bora.Id}, {admin.Id})
             """);
-        await db.Database.ExecuteSqlRawAsync("SELECT skin_pazar.set_movement(NULL, NULL, NULL)");
+        await db.Database.ExecuteSqlRawAsync("SELECT skin_pazar.hareket_nedeni_ayarla(NULL, NULL, NULL)");
 
         var rarity = await db.Rarities.AsNoTracking().ToDictionaryAsync(r => r.Name, r => r.Id);
         var rifles = new Category { Name = "Tüfek" };
@@ -133,7 +134,7 @@ public sealed class DatabaseSetup(
 
         foreach (var (item, price) in offers)
             await db.Database.ExecuteSqlInterpolatedAsync(
-                $"CALL skin_pazar.create_listing({item.Id}, {item.OwnerId}, {price})");
+                $"CALL skin_pazar.ilan_olustur({item.Id}, {item.OwnerId}, {price})");
 
         await db.Database.ExecuteSqlRawAsync("INSERT INTO skin_pazar.demo_verisi (id) VALUES (1)");
     }

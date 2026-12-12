@@ -111,6 +111,68 @@ public sealed class SqlForm
     public string Sql { get; set; } = "";
 }
 
+public sealed class CaseForm
+{
+    [Required(ErrorMessage = "Kasa adını girin.")]
+    [StringLength(60, ErrorMessage = "Kasa adı en fazla 60 karakter olabilir.")]
+    public string Name { get; set; } = "";
+
+    [StringLength(200, ErrorMessage = "Açıklama en fazla 200 karakter olabilir.")]
+    public string? Description { get; set; }
+
+    [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Kasa fiyatı 0,01 ile 1.000.000 KP arasında olmalı.")]
+    public decimal Price { get; set; }
+
+    [Required(ErrorMessage = "Bir renk seçin.")]
+    [RegularExpression("^#[0-9a-fA-F]{6}$", ErrorMessage = "Renk #rrggbb biçiminde olmalı.")]
+    public string Color { get; set; } = "#cab4ff";
+
+    public bool IsActive { get; set; } = true;
+    public int[] SkinIds { get; set; } = [];
+    public int[] Weights { get; set; } = [];
+}
+
+public sealed class UserEditForm
+{
+    [Required(ErrorMessage = "Görünen adı girin.")]
+    [StringLength(50, MinimumLength = 2, ErrorMessage = "Görünen ad 2–50 karakter olmalı.")]
+    public string DisplayName { get; set; } = "";
+
+    [Required(ErrorMessage = "Bir rol seçin.")]
+    public string Role { get; set; } = Roles.Member;
+}
+
+public sealed class UserCreateForm
+{
+    [Required(ErrorMessage = "Görünen adı girin.")]
+    [StringLength(50, MinimumLength = 2, ErrorMessage = "Görünen ad 2–50 karakter olmalı.")]
+    public string DisplayName { get; set; } = "";
+
+    [Required(ErrorMessage = "E-posta adresini girin.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi girin.")]
+    [StringLength(256)]
+    public string Email { get; set; } = "";
+
+    [Required(ErrorMessage = "Parola girin.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Parola 8–100 karakter olmalı.")]
+    [DataType(DataType.Password)]
+    public string Password { get; set; } = "";
+
+    [Required(ErrorMessage = "Bir rol seçin.")]
+    public string Role { get; set; } = Roles.Member;
+}
+
+public sealed class ReportForm
+{
+    public string? Rapor { get; set; }
+    public DateTime? Baslangic { get; set; }
+    public DateTime? Bitis { get; set; }
+
+    [Range(1, 100, ErrorMessage = "Kayıt sayısı 1 ile 100 arasında olmalı.")]
+    public int? Adet { get; set; }
+}
+
 // ---------------------------------------------------------------------
 // Sayfa modelleri
 // ---------------------------------------------------------------------
@@ -141,10 +203,38 @@ public sealed record ArtModel(string ImageKey, string Name, string? Color);
 public sealed record QueryResult(IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, bool Truncated,
     long ElapsedMs, string? Error);
 public sealed record SampleQuery(string Title, string Sql);
+public sealed record CaseEditPage(int? Id, CaseForm Form, IReadOnlyList<Skin> Skins, long Openings);
+public sealed record UserEditPage(UserRow User, UserEditForm Form);
+public sealed record ReportDefinition(string Key, string Title, string Description, string Function, bool HasCount);
+public sealed record ReportPage(ReportForm Form, IReadOnlyList<ReportDefinition> Reports, ReportDefinition? Selected,
+    QueryResult? Result, string? Sql);
 
 // ---------------------------------------------------------------------
 // View ve katalog sorgularının sonuçları (SqlQuery ile okunur)
 // ---------------------------------------------------------------------
+public sealed class CaseAdminRow
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public decimal Price { get; set; }
+    public string Color { get; set; } = "";
+    public bool IsActive { get; set; }
+    public long SkinCount { get; set; }
+    public long OpeningCount { get; set; }
+}
+
+public sealed class UserRow
+{
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string? Email { get; set; }
+    public string RoleNames { get; set; } = "";
+    public decimal Balance { get; set; }
+    public long ItemCount { get; set; }
+    public bool IsActive { get; set; }
+    public bool HasHistory { get; set; }
+}
+
 public sealed class MarketSummary
 {
     public long UserCount { get; set; }

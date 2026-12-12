@@ -9,7 +9,7 @@
         <p>Her kasanın içeriği ve çıkma olasılıkları açıkça listelenir. Kasa açıldığında bakiye düşer, rastgele seçilen
             skin rastgele bir float değeriyle envanterine eklenir. Hepsi tek bir PostgreSQL fonksiyonunda, tek transaction'da.</p>
     </div>
-    <code class="hero-code">SELECT skin_pazar.open_case(kasa_id, kullanici_id);</code>
+    <code class="hero-code">SELECT skin_pazar.kasa_ac(kasa_id, kullanici_id);</code>
 </section>
 
 @if (Model.Cases.Count == 0)

@@ -71,7 +71,7 @@ public sealed class MarketService(MarketDbContext db)
             SELECT items_in_circulation AS "ItemsInCirculation", active_listings AS "ActiveListings",
                    lowest_price AS "LowestPrice", sales_count AS "SalesCount",
                    avg_sale_price AS "AvgSalePrice", last_sale_at AS "LastSaleAt"
-            FROM skin_pazar.v_skin_market_stats WHERE skin_id = {skinId}
+            FROM skin_pazar.v_skin_istatistikleri WHERE skin_id = {skinId}
             """).ToListAsync()).SingleOrDefault() ?? new SkinStats();
 
         var listings = await db.Listings.AsNoTracking()
@@ -102,22 +102,22 @@ public sealed class MarketService(MarketDbContext db)
             .ToListAsync();
 
     public Task<string?> CreateListingAsync(string sellerId, int itemId, decimal price) =>
-        ExecuteAsync(db, $"CALL skin_pazar.create_listing({itemId}, {sellerId}, {price})");
+        ExecuteAsync(db, $"CALL skin_pazar.ilan_olustur({itemId}, {sellerId}, {price})");
 
     public Task<string?> EditListingAsync(string sellerId, int listingId, decimal price) =>
-        ExecuteAsync(db, $"CALL skin_pazar.manage_listing({listingId}, {sellerId}, {price})");
+        ExecuteAsync(db, $"CALL skin_pazar.ilan_yonet({listingId}, {sellerId}, {price})");
 
     public Task<string?> RemoveListingAsync(string sellerId, int listingId) =>
-        ExecuteAsync(db, $"CALL skin_pazar.manage_listing({listingId}, {sellerId}, NULL::numeric)");
+        ExecuteAsync(db, $"CALL skin_pazar.ilan_yonet({listingId}, {sellerId}, NULL::numeric)");
 
     public Task<string?> BuyAsync(string buyerId, int listingId, decimal displayedPrice) =>
-        ExecuteAsync(db, $"CALL skin_pazar.buy_listing({listingId}, {buyerId}, {displayedPrice})");
+        ExecuteAsync(db, $"CALL skin_pazar.ilan_satin_al({listingId}, {buyerId}, {displayedPrice})");
 
     public Task<(bool Value, string? Error)> ToggleFavoriteAsync(string userId, int skinId) =>
-        ScalarAsync<bool>(db, $"SELECT skin_pazar.toggle_favorite({userId}, {skinId}) AS \"Value\"");
+        ScalarAsync<bool>(db, $"SELECT skin_pazar.favori_degistir({userId}, {skinId}) AS \"Value\"");
 
     public Task<(decimal Value, string? Error)> ClaimRewardAsync(string userId) =>
-        ScalarAsync<decimal>(db, $"SELECT skin_pazar.claim_daily_reward({userId}) AS \"Value\"");
+        ScalarAsync<decimal>(db, $"SELECT skin_pazar.gunluk_odul_al({userId}) AS \"Value\"");
 
     public async Task<HistoryPage> HistoryAsync(string userId)
     {
@@ -144,7 +144,7 @@ public sealed class MarketService(MarketDbContext db)
                    sales_volume AS "SalesVolume", commission_total AS "CommissionTotal",
                    case_opening_count AS "CaseOpeningCount", case_revenue AS "CaseRevenue",
                    pending_trade_count AS "PendingTradeCount", total_balance AS "TotalBalance"
-            FROM skin_pazar.v_market_summary
+            FROM skin_pazar.v_pazar_ozeti
             """).ToListAsync()).Single();
 
     internal static async Task<string?> ExecuteAsync(MarketDbContext db, FormattableString command)
@@ -195,6 +195,35 @@ public sealed class MarketService(MarketDbContext db)
         ["reward_unavailable"] = "Günlük ödül şu anda alınamıyor.",
         ["skin_unavailable"] = "Bu skin artık katalogda bulunmuyor.",
         ["invalid_rate"] = "Komisyon oranı %0 ile %50 arasında ve en fazla iki ondalık basamaklı olmalı.",
-        ["invalid_reward"] = "Ödül tutarları 0 ile 10.000 KP arasında olmalı."
+        ["invalid_reward"] = "Ödül tutarları 0 ile 10.000 KP arasında olmalı.",
+        ["ad_gerekli"] = "Ad alanı boş bırakılamaz.",
+        ["ad_cok_uzun"] = "Girilen ad izin verilen uzunluktan fazla.",
+        ["kategori_adi_kullaniliyor"] = "Bu adı taşıyan bir kategori zaten var.",
+        ["kategori_bulunamadi"] = "Kategori bulunamadı. Listeyi yenileyip tekrar deneyin.",
+        ["kategori_kullaniliyor"] = "Bu kategoriye bağlı skinler var. Önce bu skinlerin kategorisini değiştirin.",
+        ["skin_adi_kullaniliyor"] = "Bu adı taşıyan bir skin zaten var.",
+        ["skin_bulunamadi"] = "Skin bulunamadı. Listeyi yenileyip tekrar deneyin.",
+        ["skin_kullaniliyor"] = "Bu skin envanterde, bir kasada veya işlem geçmişinde kullanıldığı için silinemez.",
+        ["kategori_veya_nadirlik_yok"] = "Seçtiğiniz kategori veya nadirlik artık mevcut değil.",
+        ["gecersiz_skin_bilgisi"] = "Skin bilgileri geçersiz. Ad ve görsel seçimini kontrol edin.",
+        ["kasa_adi_kullaniliyor"] = "Bu adı taşıyan bir kasa zaten var.",
+        ["kasa_bulunamadi"] = "Kasa bulunamadı. Listeyi yenileyip tekrar deneyin.",
+        ["kasa_acilmis"] = "Bu kasa daha önce açıldığı için silinemez; geçmiş kayıtlar korunur. Kasayı pasifleştirebilirsiniz.",
+        ["kasa_icerigi_bos"] = "Aktif bir kasada en az bir skin bulunmalı (ağırlığı 0'dan büyük).",
+        ["gecersiz_kasa_icerigi"] = "Kasa içeriği geçersiz. Ağırlıklar 0 veya pozitif tam sayı olmalı.",
+        ["gecersiz_kasa_fiyati"] = "Kasa fiyatı 0,01 ile 1.000.000 KP arasında ve en fazla iki ondalık basamaklı olmalı.",
+        ["gecersiz_renk"] = "Renk #rrggbb biçiminde olmalı.",
+        ["kullanici_bulunamadi"] = "Kullanıcı bulunamadı.",
+        ["gecersiz_gorunen_ad"] = "Görünen ad 2–50 karakter olmalı.",
+        ["rol_bulunamadi"] = "Seçilen rol bulunamadı.",
+        ["son_yonetici"] = "Sistemde en az bir aktif yönetici kalmalı. Önce başka bir kullanıcıyı yönetici yapın.",
+        ["kendi_hesabiniz"] = "Kendi hesabınızı pasifleştiremez veya silemezsiniz.",
+        ["kullanici_gecmisi_var"] = "Bu kullanıcının işlem geçmişi olduğu için silinemez; kayıtlar korunur. Hesabı pasifleştirebilirsiniz.",
+        ["gecersiz_tarih_araligi"] = "Başlangıç tarihi bitişten sonra olamaz ve aralık en fazla 1 yıl olabilir.",
+        ["gecersiz_adet"] = "Listelenecek kayıt sayısı 1 ile 100 arasında olmalı."
     };
+
+    internal static string? Translate(PostgresException exception) =>
+        exception.SqlState == PostgresErrorCodes.RaiseException && Messages.TryGetValue(exception.MessageText, out var text)
+            ? text : null;
 }

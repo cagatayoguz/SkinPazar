@@ -1,0 +1,47 @@
+@model IReadOnlyList<CaseAdminRow>
+@{
+    ViewData["Title"] = "Kasa yönetimi";
+}
+<div class="page-heading">
+    <h1>Kasa yönetimi</h1>
+    <p>Kasaları ekleyin, düzenleyin, pasifleştirin veya silin. Tüm işlemler <code>kasa_ekle</code>, <code>kasa_guncelle</code>
+        ve <code>kasa_sil</code> stored procedure'leri ile yapılır.</p>
+</div>
+<partial name="_AdminTabs" />
+
+<section class="panel section-panel">
+    <div class="section-heading"><h2>Kasalar</h2><a asp-action="CaseEdit" class="button primary">Kasa ekle</a></div>
+    @if (Model.Count == 0)
+    {
+        <p class="muted">Henüz kasa yok.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Kasa</th><th>Fiyat</th><th>İçerik</th><th>Açılış</th><th>Durum</th><th>İşlemler</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td><span class="dot" style="--rarity: @item.Color" aria-hidden="true"></span><strong>@item.Name</strong></td>
+                            <td>@Ui.Money(item.Price) KP</td>
+                            <td>@item.SkinCount skin</td>
+                            <td>@Ui.Number(item.OpeningCount)</td>
+                            <td><span class="status @(item.IsActive ? "accepted" : "cancelled")">@(item.IsActive ? "Aktif" : "Pasif")</span></td>
+                            <td><div class="actions">
+                                <a asp-action="CaseEdit" asp-route-id="@item.Id" class="button secondary">Düzenle</a>
+                                <form asp-action="DeleteCase" asp-route-id="@item.Id" method="post"
+                                      data-confirm="@($"{item.Name} kasasını silmek istiyor musunuz?")">
+                                    <button type="submit" class="button danger" disabled="@(item.OpeningCount > 0)"
+                                            title="@(item.OpeningCount > 0 ? "Açılmış kasa silinemez; düzenleyip pasifleştirin." : "")">Sil</button>
+                                </form>
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="source-note">Açılmış bir kasa, geçmiş kayıtlar korunsun diye silinemez (<code>kasa_acilmis</code>); bunun yerine pasifleştirilir.</p>
+    }
+</section>

@@ -29,16 +29,16 @@ public sealed class TradeService(MarketDbContext db)
 
     public Task<string?> SendAsync(string senderId, TradeForm form) =>
         MarketService.ExecuteAsync(db,
-            $"CALL skin_pazar.send_trade({form.OfferedItemId}, {form.RequestedItemId}, {senderId}, {form.RecipientId})");
+            $"CALL skin_pazar.takas_gonder({form.OfferedItemId}, {form.RequestedItemId}, {senderId}, {form.RecipientId})");
 
     public Task<string?> AcceptAsync(string recipientId, int tradeId) =>
-        MarketService.ExecuteAsync(db, $"CALL skin_pazar.accept_trade({tradeId}, {recipientId})");
+        MarketService.ExecuteAsync(db, $"CALL skin_pazar.takas_kabul_et({tradeId}, {recipientId})");
 
     public Task<string?> RejectAsync(string recipientId, int tradeId) =>
-        MarketService.ExecuteAsync(db, $"CALL skin_pazar.reject_trade({tradeId}, {recipientId})");
+        MarketService.ExecuteAsync(db, $"CALL skin_pazar.takas_reddet({tradeId}, {recipientId})");
 
     public Task<string?> CancelAsync(string senderId, int tradeId) =>
-        MarketService.ExecuteAsync(db, $"CALL skin_pazar.cancel_trade({tradeId}, {senderId})");
+        MarketService.ExecuteAsync(db, $"CALL skin_pazar.takas_iptal_et({tradeId}, {senderId})");
 
     private Task<List<InventoryItem>> AvailableAsync(string userId) =>
         db.InventoryItems.AsNoTracking().Include(i => i.Skin).ThenInclude(s => s.Rarity)

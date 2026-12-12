@@ -7,7 +7,8 @@ using SkinPazar.Web.Services;
 namespace SkinPazar.Web.Controllers;
 
 [Authorize(Roles = Roles.Admin), Route("yonetim")]
-public sealed class AdminController(CatalogService catalog, AdminService admin, UserManager<AppUser> users) : Controller
+public sealed class AdminController(CatalogService catalog, AdminService admin, ManagementService manage,
+    ReportService reports, UserManager<AppUser> users) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index() => View(await admin.DashboardAsync());
@@ -42,6 +43,121 @@ public sealed class AdminController(CatalogService catalog, AdminService admin, 
 
     [HttpGet("denetim")]
     public async Task<IActionResult> Audit(string? tablo) => View(await admin.AuditAsync(tablo));
+
+    // ------------------------------------------------------------ Kasalar (C)
+    [HttpGet("kasalar")]
+    public async Task<IActionResult> Cases() => View(await manage.CasesAsync());
+
+    [HttpGet("kasa/{id:int?}")]
+    public async Task<IActionResult> CaseEdit(int? id)
+    {
+        var page = await manage.CaseEditorAsync(id);
+        return page is null ? NotFound() : View(page);
+    }
+
+    [HttpPost("kasa/{id:int?}")]
+    public async Task<IActionResult> CaseEdit(int? id, CaseForm form)
+    {
+        if (form.SkinIds.Length != form.Weights.Length)
+            ModelState.AddModelError("", "Kasa içeriği okunamadı. Sayfayı yenileyip tekrar deneyin.");
+        if (ModelState.IsValid)
+        {
+            var error = await manage.SaveCaseAsync(id, form);
+            if (error is null)
+            {
+                TempData["Success"] = "Kasa kaydedildi.";
+                return RedirectToAction(nameof(Cases));
+            }
+            ModelState.AddModelError("", error);
+        }
+        var page = await manage.CaseEditorAsync(id);
+        return page is null ? NotFound() : View(page with { Form = form });
+    }
+
+    [HttpPost("kasa/{id:int}/sil")]
+    public async Task<IActionResult> DeleteCase(int id)
+    {
+        var error = await manage.DeleteCaseAsync(id);
+        TempData[error is null ? "Success" : "Error"] = error ?? "Kasa silindi.";
+        return RedirectToAction(nameof(Cases));
+    }
+
+    // -------------------------------------------------------- Kullanıcılar (B)
+    [HttpGet("kullanicilar")]
+    public async Task<IActionResult> Users() => View(await manage.UsersAsync());
+
+    [HttpGet("kullanici/yeni")]
+    public IActionResult UserCreate() => View(new UserCreateForm());
+
+    [HttpPost("kullanici/yeni")]
+    public async Task<IActionResult> UserCreate(UserCreateForm form)
+    {
+        if (ModelState.IsValid)
+        {
+            var errors = await manage.CreateUserAsync(form);
+            if (errors.Count == 0)
+            {
+                TempData["Success"] = "Kullanıcı eklendi. Cüzdanı veritabanı trigger'ı ile açıldı.";
+                return RedirectToAction(nameof(Users));
+            }
+            foreach (var error in errors)
+                ModelState.AddModelError("", error);
+        }
+        return View(form);
+    }
+
+    [HttpGet("kullanici/{id}")]
+    public async Task<IActionResult> UserEdit(string id)
+    {
+        var user = await manage.UserAsync(id);
+        if (user is null)
+            return NotFound();
+        var role = user.RoleNames.Contains(Roles.Admin) ? Roles.Admin : Roles.Member;
+        return View(new UserEditPage(user, new UserEditForm { DisplayName = user.DisplayName, Role = role }));
+    }
+
+    [HttpPost("kullanici/{id}")]
+    public async Task<IActionResult> UserEdit(string id, [Bind(Prefix = "Form")] UserEditForm form)
+    {
+        var user = await manage.UserAsync(id);
+        if (user is null)
+            return NotFound();
+        if (ModelState.IsValid)
+        {
+            var error = await manage.UpdateUserAsync(id, form);
+            if (error is null)
+            {
+                TempData["Success"] = "Kullanıcı güncellendi.";
+                return RedirectToAction(nameof(Users));
+            }
+            ModelState.AddModelError("", error);
+        }
+        return View(new UserEditPage(user, form));
+    }
+
+    [HttpPost("kullanici/{id}/durum")]
+    public async Task<IActionResult> UserStatus(string id, bool aktif)
+    {
+        var error = await manage.SetUserActiveAsync(id, aktif);
+        TempData[error is null ? "Success" : "Error"] = error ?? (aktif ? "Hesap yeniden açıldı." : "Hesap pasifleştirildi.");
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpPost("kullanici/{id}/sil")]
+    public async Task<IActionResult> DeleteUser(string id)
+    {
+        var error = await manage.DeleteUserAsync(id);
+        TempData[error is null ? "Success" : "Error"] = error ?? "Kullanıcı silindi.";
+        return RedirectToAction(nameof(Users));
+    }
+
+    // ------------------------------------------------- Raporlar (E) ve normalizasyon (D)
+    [HttpGet("raporlar")]
+    public async Task<IActionResult> Reports(ReportForm form) =>
+        View(ModelState.IsValid ? await reports.RunAsync(form) : new ReportPage(form, ReportService.Reports, null, null, null));
+
+    [HttpGet("normalizasyon")]
+    public IActionResult Normalization() => View();
 
     [HttpGet("kategori/{id:int?}")]
     public async Task<IActionResult> CategoryEdit(int? id)

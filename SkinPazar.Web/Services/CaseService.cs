@@ -29,7 +29,7 @@ public sealed class CaseService(MarketDbContext db)
     }
 
     public Task<(long Value, string? Error)> OpenAsync(string userId, int caseId) =>
-        MarketService.ScalarAsync<long>(db, $"SELECT skin_pazar.open_case({caseId}, {userId}) AS \"Value\"");
+        MarketService.ScalarAsync<long>(db, $"SELECT skin_pazar.kasa_ac({caseId}, {userId}) AS \"Value\"");
 
     public async Task<CaseResultPage?> ResultAsync(long openingId, string userId)
     {
@@ -41,7 +41,7 @@ public sealed class CaseService(MarketDbContext db)
         if (opening is null)
             return null;
 
-        // Makara yalnızca görseldir; kazanılan eşyayı veritabanı open_case ile önceden seçti.
+        // Makara yalnızca görseldir; kazanılan eşyayı veritabanı kasa_ac ile önceden seçti.
         var odds = await OddsAsync(db, caseId: opening.CaseId);
         var skin = opening.Item.Skin;
         var winner = odds.FirstOrDefault(o => o.SkinId == skin.Id) ?? new CaseOdds
@@ -74,7 +74,7 @@ public sealed class CaseService(MarketDbContext db)
             SELECT case_id AS "CaseId", case_name AS "CaseName", skin_id AS "SkinId", skin_name AS "SkinName",
                    image_key AS "ImageKey", rarity_name AS "RarityName", rarity_color AS "RarityColor",
                    rarity_order AS "RarityOrder", weight AS "Weight", chance_percent AS "ChancePercent"
-            FROM skin_pazar.v_case_odds
+            FROM skin_pazar.v_kasa_olasiliklari
             WHERE ({caseId} = 0 OR case_id = {caseId}) AND ({skinId} = 0 OR skin_id = {skinId})
             ORDER BY case_id, rarity_order DESC, chance_percent, skin_name
             """).ToListAsync();

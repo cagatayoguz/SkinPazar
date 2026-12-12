@@ -1,0 +1,96 @@
+@{
+    ViewData["Title"] = "Normalizasyon";
+}
+<div class="page-heading">
+    <h1>Normalizasyon</h1>
+    <p>Şema üçüncü normal forma (3NF) göre tasarlandı. Bu sayfa her adımın nasıl sağlandığını, örnek bir ayrıştırmayı
+        ve tabloların fonksiyonel bağımlılıklarını gösterir.</p>
+</div>
+<partial name="_AdminTabs" />
+
+<section class="panel section-panel">
+    <h2>ER diyagramı</h2>
+    <p class="muted small">Altı çizili sütunlar birincil anahtar (PK), italik sütunlar yabancı anahtardır (FK). Çizgiler bire-çok ilişkileri gösterir.
+        Diyagram veritabanı kataloğundan üretildi; Identity tablosunun yalnızca temel sütunları gösterilir.</p>
+    <a href="~/images/er-diyagrami.svg" target="_blank" rel="noopener" class="er-frame">
+        <img src="~/images/er-diyagrami.svg" alt="Kasa veritabanının ER diyagramı" loading="lazy" />
+    </a>
+</section>
+
+<section class="panel section-panel norm-example">
+    <h2>Örnek: normalize edilmemiş tablodan 3NF'ye</h2>
+    <p>Bütün pazar bilgisini tek tabloda tuttuğumuzu düşünelim:</p>
+    <div class="table-scroll">
+        <table class="dense">
+            <thead><tr><th>ilan_no</th><th>satici_adi</th><th>satici_eposta</th><th>skin</th><th>kategori</th><th>nadirlik</th><th>nadirlik_rengi</th><th>float</th><th>durum</th><th>fiyat</th><th>kasalar</th></tr></thead>
+            <tbody>
+                <tr><td>1</td><td>Bora</td><td>bora@demo.test</td><td>Nebula</td><td>Tüfek</td><td>Örtülü</td><td>#eb4b4b</td><td>0.0764</td><td>Az Aşınmış</td><td>184.50</td><td class="bad">Başlangıç:120, Mor Rüya:350</td></tr>
+                <tr><td>2</td><td>Aylin</td><td>aylin@demo.test</td><td>Nebula</td><td>Tüfek</td><td>Örtülü</td><td>#eb4b4b</td><td>0.3470</td><td>Görev Görmüş</td><td>145.00</td><td class="bad">Başlangıç:120, Mor Rüya:350</td></tr>
+                <tr><td>3</td><td>Bora</td><td class="bad">bora@yeni.test</td><td>Gece Yarası</td><td>Bıçak</td><td>Nadir Özel</td><td>#e4ae39</td><td>0.1888</td><td>Görev Görmüş</td><td>315.00</td><td class="bad">Başlangıç:30</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <ul class="anomaly-list">
+        <li><strong>Güncelleme anomalisi:</strong> Bora'nın e-postası iki satırda farklı yazılmış; "Örtülü" rengini değiştirmek her ilanı güncellemeyi gerektirir.</li>
+        <li><strong>Ekleme anomalisi:</strong> Henüz ilanı olmayan bir kategori veya skin eklenemez.</li>
+        <li><strong>Silme anomalisi:</strong> Gece Yarası'nın tek ilanı silinince skinin kategorisi ve nadirliği de kaybolur.</li>
+    </ul>
+
+    <div class="nf-steps">
+        <article>
+            <span class="nf-badge">1NF</span>
+            <h3>Atomik değerler, tekrar eden grup yok</h3>
+            <p>"kasalar" hücresindeki <code>Başlangıç:120, Mor Rüya:350</code> listesi ayrı satırlara bölünür:
+                <code>kasa_icerikleri(case_id, skin_id, weight)</code>. Her tablonun bir birincil anahtarı vardır ve her hücre tek değer tutar.</p>
+        </article>
+        <article>
+            <span class="nf-badge">2NF</span>
+            <h3>Bileşik anahtarda kısmi bağımlılık yok</h3>
+            <p><code>kasa_icerikleri</code> tablosunda <code>weight</code> anahtarın tamamına <code>(case_id, skin_id)</code> bağlıdır.
+                Skin adı yalnızca <code>skin_id</code>'ye bağlı olduğu için bu tabloda değil <code>skinler</code>'de tutulur.
+                Aynı kural <code>gunluk_oduller(user_id, reward_date)</code>, <code>favoriler</code> ve <code>kullanici_rolleri</code> için geçerlidir.</p>
+        </article>
+        <article>
+            <span class="nf-badge">3NF</span>
+            <h3>Geçişli bağımlılık yok</h3>
+            <p><code>ilan → eşya → skin → kategori → kategori adı</code> zinciri tablolara ayrılır: ilan yalnızca <code>item_id</code>,
+                eşya yalnızca <code>skin_id</code>, skin yalnızca <code>category_id</code> ve <code>rarity_id</code> tutar.
+                Satıcı adı ve e-postası <code>kullanicilar</code>'da, nadirlik rengi <code>nadirlikler</code>'de, komisyon oranı <code>pazar_ayarlari</code>'nda bir kez saklanır.
+                Aşınma durumu float'tan türetildiği için hiç saklanmaz; <code>asinma_durumu(float)</code> fonksiyonu hesaplar.</p>
+        </article>
+    </div>
+</section>
+
+<section class="panel section-panel">
+    <h2>Tablolar ve fonksiyonel bağımlılıklar</h2>
+    <div class="table-scroll">
+        <table class="dense fd-table">
+            <thead><tr><th>Tablo</th><th>Birincil anahtar</th><th>Fonksiyonel bağımlılık</th><th>Not</th></tr></thead>
+            <tbody>
+                <tr><td>kullanicilar</td><td>Id</td><td>Id → DisplayName, Email, UserName, PasswordHash</td><td>Email ve UserName benzersiz (aday anahtar)</td></tr>
+                <tr><td>roller</td><td>Id</td><td>Id → Name</td><td>Kullanıcı tipleri: Standart Kullanıcı, Yönetici</td></tr>
+                <tr><td>kullanici_rolleri</td><td>(UserId, RoleId)</td><td>— (yalnızca anahtar)</td><td>Çoka çok ilişki tablosu</td></tr>
+                <tr><td>cuzdanlar</td><td>user_id</td><td>user_id → balance</td><td>Kullanıcı ile bire bir; trigger açar</td></tr>
+                <tr><td>bakiye_hareketleri</td><td>id</td><td>id → user_id, delta, balance_after, reason, sale_id, case_opening_id</td><td>balance_after tarihsel değerdir</td></tr>
+                <tr><td>kategoriler</td><td>id</td><td>id → name</td><td>lower(name) benzersiz</td></tr>
+                <tr><td>nadirlikler</td><td>id</td><td>id → name, color, sort_order</td><td>sort_order benzersiz</td></tr>
+                <tr><td>skinler</td><td>id</td><td>id → name, category_id, rarity_id, image_key</td><td>Kategori/nadirlik adı burada tutulmaz</td></tr>
+                <tr><td>asinma_durumlari</td><td>code</td><td>code → name, min_wear, max_wear</td><td>Aralıklar EXCLUDE kısıtıyla çakışamaz</td></tr>
+                <tr><td>envanter_esyalari</td><td>id</td><td>id → skin_id, owner_id, wear</td><td>Durum adı float'tan türetilir</td></tr>
+                <tr><td>ilanlar</td><td>id</td><td>id → item_id, seller_id, price, status, created_at, closed_at</td><td>Eşya başına tek aktif ilan (kısmi benzersiz indeks)</td></tr>
+                <tr><td>satislar</td><td>id</td><td>id → listing_id, buyer_id, commission; listing_id → id</td><td>commission satış anındaki tutardır</td></tr>
+                <tr><td>takas_teklifleri</td><td>id</td><td>id → sender_id, recipient_id, offered_item_id, requested_item_id, status</td><td></td></tr>
+                <tr><td>kasalar</td><td>id</td><td>id → name, description, price, color, is_active</td><td></td></tr>
+                <tr><td>kasa_icerikleri</td><td>(case_id, skin_id)</td><td>(case_id, skin_id) → weight</td><td>2NF örneği</td></tr>
+                <tr><td>kasa_acilislari</td><td>id</td><td>id → case_id, user_id, item_id, price_paid; item_id → id</td><td>price_paid tarihsel değerdir</td></tr>
+                <tr><td>gunluk_oduller</td><td>(user_id, reward_date)</td><td>(user_id, reward_date) → amount, streak</td><td>Günde bir ödül</td></tr>
+                <tr><td>favoriler</td><td>(user_id, skin_id)</td><td>(user_id, skin_id) → created_at</td><td>Çoka çok ilişki</td></tr>
+                <tr><td>pazar_ayarlari</td><td>id</td><td>id → commission_rate, daily_reward, streak_bonus</td><td>Tek satır (id = 1)</td></tr>
+                <tr><td>denetim_kaydi</td><td>id</td><td>id → table_name, operation, row_key, actor_id, old_data, new_data</td><td>JSONB anlık görüntü (log)</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <h3 class="subheading">Bilinçli tarihsel değerler</h3>
+    <p class="muted"><code>satislar.commission</code>, <code>kasa_acilislari.price_paid</code> ve <code>bakiye_hareketleri.balance_after</code>
+        tekrar eden veri değildir: işlem anındaki değeri saklarlar. Komisyon oranı veya kasa fiyatı sonradan değişse de geçmiş kayıtlar doğru kalır.</p>
+</section>

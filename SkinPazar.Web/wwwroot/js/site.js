@@ -116,3 +116,21 @@ function confetti(count) {
         piece.addEventListener("animationend", () => piece.remove());
     }
 }
+
+// Kasa düzenleme: ağırlık değişince çıkma olasılıklarını anında yeniden hesapla.
+const weightInputs = [...document.querySelectorAll(".weight-input")];
+if (weightInputs.length) {
+    const update = () => {
+        const values = weightInputs.map(input => Math.max(0, Number(input.value) || 0));
+        const total = values.reduce((sum, value) => sum + value, 0);
+        weightInputs.forEach((input, index) => {
+            const cell = input.closest("tr")?.querySelector(".chance-cell");
+            if (cell) {
+                cell.textContent = total > 0 && values[index] > 0
+                    ? "%" + (100 * values[index] / total).toLocaleString("tr-TR", { maximumFractionDigits: 2 })
+                    : "—";
+            }
+        });
+    };
+    weightInputs.forEach(input => input.addEventListener("input", update));
+}

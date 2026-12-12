@@ -13,6 +13,14 @@ public sealed class AccountService(MarketDbContext db, UserManager<AppUser> user
 
     public Task LogoutAsync() => signIn.SignOutAsync();
 
+    // Yönetici hesabı pasifleştirdiğinde kilit bitişi çok ileri bir tarihe ayarlanır.
+    public Task<bool> IsDeactivatedAsync(string email)
+    {
+        var normalized = users.NormalizeEmail(email.Trim());
+        var limit = DateTimeOffset.UtcNow.AddYears(100);
+        return db.Users.AnyAsync(u => u.NormalizedEmail == normalized && u.LockoutEnd > limit);
+    }
+
     public async Task<IReadOnlyList<string>> RegisterAsync(RegisterForm form)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -47,8 +55,8 @@ public sealed class AccountService(MarketDbContext db, UserManager<AppUser> user
     public async Task<RewardStatus> GetRewardStatusAsync(string userId) =>
         (await db.Database.SqlQuery<RewardStatus>($"""
             SELECT EXISTS (SELECT 1 FROM skin_pazar.gunluk_oduller
-                           WHERE user_id = {userId} AND reward_date = skin_pazar.local_today()) AS "ClaimedToday",
-                   skin_pazar.reward_streak({userId}) AS "Streak"
+                           WHERE user_id = {userId} AND reward_date = skin_pazar.yerel_bugun()) AS "ClaimedToday",
+                   skin_pazar.odul_serisi({userId}) AS "Streak"
             """).ToListAsync()).Single();
 
     private static string[] Errors(IdentityResult result) => result.Errors.Select(error => error.Description).ToArray();

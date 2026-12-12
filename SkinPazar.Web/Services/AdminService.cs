@@ -23,7 +23,7 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
         var collectors = await db.Database.SqlQuery<UserCollection>($"""
             SELECT display_name AS "DisplayName", item_count AS "ItemCount",
                    estimated_value AS "EstimatedValue", balance AS "Balance"
-            FROM skin_pazar.v_user_collections
+            FROM skin_pazar.v_kullanici_koleksiyonlari
             ORDER BY estimated_value DESC, item_count DESC, display_name
             LIMIT 5
             """).ToListAsync();
@@ -31,7 +31,7 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
         var categories = await db.Database.SqlQuery<CategorySummary>($"""
             SELECT category_name AS "CategoryName", skin_count AS "SkinCount",
                    item_count AS "ItemCount", active_listing_count AS "ActiveListingCount"
-            FROM skin_pazar.v_category_summary
+            FROM skin_pazar.v_kategori_ozeti
             ORDER BY item_count DESC, category_name
             """).ToListAsync();
 
@@ -40,7 +40,7 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
 
     public Task<string?> UpdateSettingsAsync(string actorId, SettingsForm form) =>
         MarketService.ExecuteAsync(db, $"""
-            CALL skin_pazar.update_market_settings({actorId}, {Math.Round(form.CommissionPercent / 100m, 4)},
+            CALL skin_pazar.pazar_ayarlarini_guncelle({actorId}, {Math.Round(form.CommissionPercent / 100m, 4)},
                                                    {form.DailyReward}, {form.StreakBonus})
             """);
 
@@ -49,7 +49,7 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
         var tables = await db.Database.SqlQuery<TableInfo>($"""
             SELECT table_name AS "Name", row_count AS "Rows", column_count AS "Columns",
                    total_bytes AS "Bytes", description AS "Description"
-            FROM skin_pazar.table_overview()
+            FROM skin_pazar.tablo_ozeti()
             """).ToListAsync();
 
         var columns = await db.Database.SqlQuery<ColumnInfo>($"""
@@ -202,7 +202,7 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
         }
     }
 
-    private static string Format(NpgsqlDataReader reader, int ordinal)
+    internal static string Format(NpgsqlDataReader reader, int ordinal)
     {
         if (reader.IsDBNull(ordinal))
             return "NULL";
@@ -210,7 +210,9 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
         {
             return reader.GetValue(ordinal) switch
             {
-                DateTime value => Ui.Date(value),
+                DateTime { Kind: DateTimeKind.Utc } value => Ui.Date(value),
+                DateTime value => value.ToString(value.TimeOfDay == TimeSpan.Zero ? "dd.MM.yyyy" : "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
+                DateOnly value => value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
                 decimal value => value.ToString(CultureInfo.InvariantCulture),
                 double value => value.ToString(CultureInfo.InvariantCulture),
                 bool value => value ? "true" : "false",
@@ -228,17 +230,20 @@ public sealed class AdminService(MarketDbContext db, NpgsqlDataSource dataSource
 
     public static IReadOnlyList<SampleQuery> SampleQueries { get; } =
     [
-        new("Pazar özeti (view)", "SELECT * FROM v_market_summary"),
-        new("Skin piyasa istatistikleri", "SELECT skin_name, rarity_name, items_in_circulation, active_listings,\n       lowest_price, sales_count, avg_sale_price\nFROM v_skin_market_stats\nORDER BY sales_count DESC, lowest_price"),
-        new("Kasa olasılıkları (pencere fonksiyonu)", "SELECT case_name, skin_name, rarity_name, weight, chance_percent\nFROM v_case_odds\nORDER BY case_id, chance_percent DESC"),
-        new("Koleksiyon değerleri", "SELECT display_name, item_count, estimated_value, balance\nFROM v_user_collections\nORDER BY estimated_value DESC"),
+        new("Pazar özeti (view)", "SELECT * FROM v_pazar_ozeti"),
+        new("Skin piyasa istatistikleri", "SELECT skin_name, rarity_name, items_in_circulation, active_listings,\n       lowest_price, sales_count, avg_sale_price\nFROM v_skin_istatistikleri\nORDER BY sales_count DESC, lowest_price"),
+        new("Kasa olasılıkları (pencere fonksiyonu)", "SELECT case_name, skin_name, rarity_name, weight, chance_percent\nFROM v_kasa_olasiliklari\nORDER BY case_id, chance_percent DESC"),
+        new("Koleksiyon değerleri", "SELECT display_name, item_count, estimated_value, balance\nFROM v_kullanici_koleksiyonlari\nORDER BY estimated_value DESC"),
         new("Bakiye hareketleri ve nedenleri", "SELECT u.\"DisplayName\", m.reason, m.delta, m.balance_after, m.sale_id,\n       m.case_opening_id, m.created_at\nFROM bakiye_hareketleri AS m\nJOIN kullanicilar AS u ON u.\"Id\" = m.user_id\nORDER BY m.id DESC\nLIMIT 30"),
         new("Kim kimden ne aldı?", "SELECT sa.id, sk.name AS skin, seller.\"DisplayName\" AS satici,\n       buyer.\"DisplayName\" AS alici, l.price, sa.commission, sa.created_at\nFROM satislar AS sa\nJOIN ilanlar AS l ON l.id = sa.listing_id\nJOIN envanter_esyalari AS i ON i.id = l.item_id\nJOIN skinler AS sk ON sk.id = i.skin_id\nJOIN kullanicilar AS seller ON seller.\"Id\" = l.seller_id\nJOIN kullanicilar AS buyer ON buyer.\"Id\" = sa.buyer_id\nORDER BY sa.id DESC"),
-        new("Aşınma durumuna göre eşyalar", "SELECT w.name AS durum, w.min_wear, w.max_wear, count(i.id) AS esya_sayisi\nFROM asinma_durumlari AS w\nLEFT JOIN envanter_esyalari AS i ON wear_condition_of(i.wear) = w.code\nGROUP BY w.code, w.name, w.min_wear, w.max_wear\nORDER BY w.min_wear"),
+        new("Aşınma durumuna göre eşyalar", "SELECT w.name AS durum, w.min_wear, w.max_wear, count(i.id) AS esya_sayisi\nFROM asinma_durumlari AS w\nLEFT JOIN envanter_esyalari AS i ON asinma_durumu(i.wear) = w.code\nGROUP BY w.code, w.name, w.min_wear, w.max_wear\nORDER BY w.min_wear"),
         new("Nadirlik dağılımı", "SELECT r.name AS nadirlik, r.color, count(DISTINCT s.id) AS skin, count(i.id) AS esya\nFROM nadirlikler AS r\nLEFT JOIN skinler AS s ON s.rarity_id = r.id\nLEFT JOIN envanter_esyalari AS i ON i.skin_id = s.id\nGROUP BY r.id\nORDER BY r.sort_order"),
-        new("Günlük ödül serileri", "SELECT u.\"DisplayName\", count(*) AS gun, sum(d.amount) AS toplam,\n       reward_streak(u.\"Id\") AS guncel_seri\nFROM gunluk_oduller AS d\nJOIN kullanicilar AS u ON u.\"Id\" = d.user_id\nGROUP BY u.\"Id\"\nORDER BY toplam DESC"),
+        new("Günlük ödül serileri", "SELECT u.\"DisplayName\", count(*) AS gun, sum(d.amount) AS toplam,\n       odul_serisi(u.\"Id\") AS guncel_seri\nFROM gunluk_oduller AS d\nJOIN kullanicilar AS u ON u.\"Id\" = d.user_id\nGROUP BY u.\"Id\"\nORDER BY toplam DESC"),
         new("Son denetim kayıtları (JSONB)", "SELECT table_name, operation, row_key, new_data ->> 'status' AS yeni_durum,\n       old_data ->> 'price' AS eski_fiyat, new_data ->> 'price' AS yeni_fiyat, changed_at\nFROM denetim_kaydi\nORDER BY id DESC\nLIMIT 20"),
         new("Pazar sorgusunun planı", "EXPLAIN SELECT l.id, l.price\nFROM ilanlar AS l\nWHERE l.status = 'active'\nORDER BY l.price"),
-        new("Tablolar ve satır sayıları", "SELECT * FROM table_overview()")
+        new("Kullanıcılar ve rolleri (view)", "SELECT gorunen_ad, eposta, roller, bakiye, esya_sayisi, aktif, gecmisi_var\nFROM v_kullanici_listesi\nORDER BY gorunen_ad"),
+        new("Rapor fonksiyonu: kategori satışları", "SELECT *\nFROM rapor_kategori_satislari(yerel_bugun() - 30, yerel_bugun())"),
+        new("Stored procedure ve fonksiyon listesi", "SELECT p.proname AS ad,\n       CASE p.prokind WHEN 'p' THEN 'procedure' ELSE 'fonksiyon' END AS tur,\n       pg_get_function_identity_arguments(p.oid) AS parametreler,\n       obj_description(p.oid, 'pg_proc') AS aciklama\nFROM pg_proc AS p\nWHERE p.pronamespace = 'skin_pazar'::regnamespace\nORDER BY 2 DESC, 1"),
+        new("Tablolar ve satır sayıları", "SELECT * FROM tablo_ozeti()")
     ];
 }

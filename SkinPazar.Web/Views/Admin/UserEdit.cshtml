@@ -1,0 +1,25 @@
+@using SkinPazar.Web.Services
+@model UserEditPage
+@{
+    ViewData["Title"] = "Kullanıcıyı düzenle";
+}
+<section class="editor panel">
+    <a asp-action="Users" class="text-link back-link">← Kullanıcı yönetimine dön</a>
+    <h1>@Model.User.DisplayName</h1>
+    <p class="muted">@Model.User.Email · Bakiye @Ui.Money(Model.User.Balance) KP · @Model.User.ItemCount eşya</p>
+    <form asp-action="UserEdit" asp-route-id="@Model.User.Id" method="post" class="stack">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="field"><label asp-for="Form.DisplayName">Görünen ad</label><input asp-for="Form.DisplayName" maxlength="50" required /></div>
+        <div class="field">
+            <label asp-for="Form.Role">Kullanıcı tipi (rol)</label>
+            <select asp-for="Form.Role">
+                @foreach (var role in ManagementService.RoleNames)
+                {
+                    <option value="@role">@role</option>
+                }
+            </select>
+        </div>
+        <p class="muted small">Rol değişince kullanıcının güvenlik damgası yenilenir; kullanıcı yeni yetkileriyle yeniden giriş yapar.</p>
+        <button type="submit" class="button primary">Kaydet</button>
+    </form>
+</section>

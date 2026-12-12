@@ -1,27 +1,27 @@
 -- =====================================================================
 -- Kasa · Örnek sorgular (pgAdmin Query Tool veya psql ile çalıştırın)
 -- Aynı sorgular uygulamada Yönetim → SQL konsolu'nda da hazır gelir.
--- Tablo adları Türkçedir (003_turkce_tablo_adlari.sql).
+-- Tablo, procedure, fonksiyon ve view adları Türkçedir (003 ve 004 migration'ları).
 -- =====================================================================
 SET search_path TO skin_pazar, pg_catalog;
 
 -- 1. Pazar özeti (view)
-SELECT * FROM v_market_summary;
+SELECT * FROM v_pazar_ozeti;
 
 -- 2. Skin piyasa istatistikleri
 SELECT skin_name, rarity_name, items_in_circulation, active_listings,
        lowest_price, sales_count, avg_sale_price
-FROM v_skin_market_stats
+FROM v_skin_istatistikleri
 ORDER BY sales_count DESC, lowest_price;
 
 -- 3. Kasa olasılıkları (pencere fonksiyonu)
 SELECT case_name, skin_name, rarity_name, weight, chance_percent
-FROM v_case_odds
+FROM v_kasa_olasiliklari
 ORDER BY case_id, chance_percent DESC;
 
 -- 4. Koleksiyon değerleri
 SELECT display_name, item_count, estimated_value, balance
-FROM v_user_collections
+FROM v_kullanici_koleksiyonlari
 ORDER BY estimated_value DESC;
 
 -- 5. Bakiye hareketleri ve nedenleri
@@ -46,7 +46,7 @@ ORDER BY sa.id DESC;
 -- 7. Aşınma durumuna göre eşyalar
 SELECT w.name AS durum, w.min_wear, w.max_wear, count(i.id) AS esya_sayisi
 FROM asinma_durumlari AS w
-LEFT JOIN envanter_esyalari AS i ON wear_condition_of(i.wear) = w.code
+LEFT JOIN envanter_esyalari AS i ON asinma_durumu(i.wear) = w.code
 GROUP BY w.code, w.name, w.min_wear, w.max_wear
 ORDER BY w.min_wear;
 
@@ -60,7 +60,7 @@ ORDER BY r.sort_order;
 
 -- 9. Günlük ödül serileri
 SELECT u."DisplayName", count(*) AS gun, sum(d.amount) AS toplam,
-       reward_streak(u."Id") AS guncel_seri
+       odul_serisi(u."Id") AS guncel_seri
 FROM gunluk_oduller AS d
 JOIN kullanicilar AS u ON u."Id" = d.user_id
 GROUP BY u."Id"
@@ -79,8 +79,42 @@ FROM ilanlar AS l
 WHERE l.status = 'active'
 ORDER BY l.price;
 
--- 12. Tablolar ve satır sayıları
-SELECT * FROM table_overview();
+-- 12. Kullanıcılar ve rolleri (view)
+SELECT gorunen_ad, eposta, roller, bakiye, esya_sayisi, aktif, gecmisi_var
+FROM v_kullanici_listesi
+ORDER BY gorunen_ad;
+
+-- 13. Rapor fonksiyonu: kategori satışları
+SELECT *
+FROM rapor_kategori_satislari(yerel_bugun() - 30, yerel_bugun());
+
+-- 14. Stored procedure ve fonksiyon listesi
+SELECT p.proname AS ad,
+       CASE p.prokind WHEN 'p' THEN 'procedure' ELSE 'fonksiyon' END AS tur,
+       pg_get_function_identity_arguments(p.oid) AS parametreler,
+       obj_description(p.oid, 'pg_proc') AS aciklama
+FROM pg_proc AS p
+WHERE p.pronamespace = 'skin_pazar'::regnamespace
+ORDER BY 2 DESC, 1;
+
+-- 15. Tablolar ve satır sayıları
+SELECT * FROM tablo_ozeti();
+
+-- ---------------------------------------------------------------------
+-- CRUD stored procedure örnekleri (BEGIN ... ROLLBACK ile veriyi değiştirmez)
+-- ---------------------------------------------------------------------
+BEGIN;
+CALL kategori_ekle(NULL, 'Keskin Nişancı');
+SELECT * FROM kategoriler ORDER BY id;
+CALL kasa_ekle(NULL, 'Deneme Kasası', 'Örnek', 25.00, '#55aaff', true, ARRAY[1, 2], ARRAY[70, 30]);
+SELECT * FROM v_kasa_olasiliklari WHERE case_name = 'Deneme Kasası';
+ROLLBACK;
+
+-- Raporlar (parametreli fonksiyonlar)
+SELECT * FROM rapor_gunluk_satislar(yerel_bugun() - 7, yerel_bugun());
+SELECT * FROM rapor_en_cok_satan_skinler(yerel_bugun() - 30, yerel_bugun(), 5);
+SELECT * FROM rapor_kasa_performansi(yerel_bugun() - 30, yerel_bugun());
+SELECT * FROM rapor_kullanici_aktivitesi(yerel_bugun() - 30, yerel_bugun());
 
 -- ---------------------------------------------------------------------
 -- Kısıt gösterimleri: her biri hata verir ve ROLLBACK ile geri alınır.
@@ -91,19 +125,21 @@ INSERT INTO asinma_durumlari VALUES ('XX', 'Deneme', 0.10, 0.20);
 ROLLBACK;
 
 BEGIN;
--- Kasa rengi #rrggbb biçiminde olmalı (CHECK + düzenli ifade):
-INSERT INTO kasalar (name, price, color) VALUES ('Hatalı Kasa', 10, 'mor');
+-- Kullanılan bir skin silinemez (procedure FK hatasını Türkçe koda çevirir):
+CALL skin_sil(NULL, 1);
 ROLLBACK;
 
 BEGIN;
--- Kullanılan bir skin silinemez (FOREIGN KEY ... ON DELETE RESTRICT):
-DELETE FROM skinler WHERE name = 'Nebula';
+-- Açılmış bir kasa silinemez:
+DO $$
+DECLARE v integer;
+BEGIN
+    SELECT min(case_id) INTO v FROM skin_pazar.kasa_acilislari;
+    CALL skin_pazar.kasa_sil(NULL, v);
+END $$;
 ROLLBACK;
 
--- Tüm tablolar ve Türkçe adları:
-SELECT table_name, row_count, description FROM table_overview();
-
 -- Procedure / fonksiyon tanımlarını görmek için:
-SELECT pg_get_functiondef('skin_pazar.open_case(integer,text)'::regprocedure);
-SELECT pg_get_functiondef('skin_pazar.claim_daily_reward(text)'::regprocedure);
-SELECT pg_get_functiondef('skin_pazar.audit_row()'::regprocedure);
+SELECT pg_get_functiondef('skin_pazar.kasa_ac(integer,text)'::regprocedure);
+SELECT pg_get_functiondef('skin_pazar.kasa_guncelle(text,integer,text,text,numeric,text,boolean,integer[],integer[])'::regprocedure);
+SELECT pg_get_functiondef('skin_pazar.denetim_kaydi_yaz()'::regprocedure);

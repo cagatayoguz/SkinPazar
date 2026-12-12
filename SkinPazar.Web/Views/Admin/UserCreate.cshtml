@@ -1,0 +1,27 @@
+@using SkinPazar.Web.Services
+@model UserCreateForm
+@{
+    ViewData["Title"] = "Kullanıcı ekle";
+}
+<section class="editor panel">
+    <a asp-action="Users" class="text-link back-link">← Kullanıcı yönetimine dön</a>
+    <h1>Kullanıcı ekle</h1>
+    <p class="muted">Parola güvenli biçimde özetlenmesi için ASP.NET Identity ile kaydedilir. Yeni kullanıcının cüzdanını
+        <code>kullanicilar_cuzdan_ac</code> trigger'ı açar.</p>
+    <form asp-action="UserCreate" method="post" class="stack">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="field"><label asp-for="DisplayName">Görünen ad</label><input asp-for="DisplayName" maxlength="50" required /></div>
+        <div class="field"><label asp-for="Email">E-posta</label><input asp-for="Email" type="email" autocomplete="off" required /></div>
+        <div class="field"><label asp-for="Password">Parola</label><input asp-for="Password" autocomplete="new-password" required /></div>
+        <div class="field">
+            <label asp-for="Role">Kullanıcı tipi (rol)</label>
+            <select asp-for="Role">
+                @foreach (var role in ManagementService.RoleNames)
+                {
+                    <option value="@role">@role</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="button primary">Ekle</button>
+    </form>
+</section>

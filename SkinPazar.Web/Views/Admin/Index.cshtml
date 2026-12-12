@@ -19,7 +19,7 @@
     <div class="tile"><span>Bekleyen takas</span><strong>@Ui.Number(s.PendingTradeCount)</strong><small>takas_teklifleri</small></div>
     <div class="tile"><span>Toplam bakiye</span><strong>@Ui.Money(s.TotalBalance)</strong><small>KP · cuzdanlar</small></div>
 </div>
-<p class="source-note">Kaynak: <code>SELECT * FROM skin_pazar.v_market_summary;</code></p>
+<p class="source-note">Kaynak: <code>SELECT * FROM skin_pazar.v_pazar_ozeti;</code></p>
 
 <div class="admin-grid">
     <section class="panel section-panel">
@@ -39,7 +39,7 @@
                     <input asp-for="Settings.StreakBonus" type="text" inputmode="decimal" value="@Model.Settings.StreakBonus.ToString("0.00")" />
                 </div>
             </div>
-            <p class="muted small">Günlük ödül = taban + seri bonusu × (seri − 1), en fazla 6 gün bonus. Değişiklik <code>update_market_settings</code> procedure'ü ile yapılır ve denetim kaydına yazılır.</p>
+            <p class="muted small">Günlük ödül = taban + seri bonusu × (seri − 1), en fazla 6 gün bonus. Değişiklik <code>pazar_ayarlarini_guncelle</code> procedure'ü ile yapılır ve denetim kaydına yazılır.</p>
             <button type="submit" class="button primary">Ayarları kaydet</button>
         </form>
     </section>
@@ -63,7 +63,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="source-note"><code>v_user_collections</code> · değer, skinin ortalama satış fiyatı (yoksa en düşük ilanı) ile hesaplanır.</p>
+        <p class="source-note"><code>v_kullanici_koleksiyonlari</code> · değer, skinin ortalama satış fiyatı (yoksa en düşük ilanı) ile hesaplanır.</p>
     </section>
 </div>
 
