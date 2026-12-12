@@ -1,4 +1,4 @@
-@model Skin
-<div class="item-art art-@Model.ImageKey" role="img" aria-label="@Model.Name">
+@model ArtModel
+<div class="item-art art-@Model.ImageKey" role="img" aria-label="@Model.Name" style="--rarity: @(Model.Color ?? "#cab4ff")">
     <div class="art-sprite" aria-hidden="true"></div>
 </div>

@@ -1,0 +1,60 @@
+@using System.Security.Claims
+@model IReadOnlyList<UserRow>
+@{
+    ViewData["Title"] = "Kullanıcı yönetimi";
+    var me = User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
+<div class="page-heading">
+    <h1>Kullanıcı yönetimi</h1>
+    <p>Liste <code>v_kullanici_listesi</code> view'ından okunur. Güncelleme, pasifleştirme ve silme
+        <code>kullanici_guncelle</code>, <code>kullanici_durum_degistir</code> ve <code>kullanici_sil</code> procedure'leri ile yapılır.</p>
+</div>
+<partial name="_AdminTabs" />
+
+<section class="panel section-panel">
+    <div class="section-heading"><h2>Kullanıcılar <span class="muted">(@Model.Count)</span></h2>
+        <a asp-action="UserCreate" class="button primary">Kullanıcı ekle</a></div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th>Kullanıcı</th><th>Rol</th><th>Bakiye</th><th>Eşya</th><th>Durum</th><th>İşlemler</th></tr></thead>
+            <tbody>
+                @foreach (var user in Model)
+                {
+                    var self = user.Id == me;
+                    <tr class="@(user.IsActive ? "" : "row-muted")">
+                        <td>
+                            <strong>@user.DisplayName</strong>
+                            @if (self)
+                            {
+                                <span class="tag">Siz</span>
+                            }
+                            <br /><small class="muted">@user.Email</small>
+                        </td>
+                        <td><span class="role-chip @(user.RoleNames.Contains(Roles.Admin) ? "admin" : "")">@user.RoleNames</span></td>
+                        <td>@Ui.Money(user.Balance) KP</td>
+                        <td>@user.ItemCount</td>
+                        <td><span class="status @(user.IsActive ? "accepted" : "cancelled")">@(user.IsActive ? "Aktif" : "Pasif")</span></td>
+                        <td><div class="actions">
+                            <a asp-action="UserEdit" asp-route-id="@user.Id" class="button secondary">Düzenle</a>
+                            @if (!self)
+                            {
+                                <form asp-action="UserStatus" asp-route-id="@user.Id" method="post"
+                                      data-confirm="@($"{user.DisplayName} hesabı {(user.IsActive ? "pasifleştirilsin" : "yeniden açılsın")} mi?")">
+                                    <input type="hidden" name="aktif" value="@(user.IsActive ? "false" : "true")" />
+                                    <button type="submit" class="button quiet">@(user.IsActive ? "Pasifleştir" : "Aktifleştir")</button>
+                                </form>
+                                <form asp-action="DeleteUser" asp-route-id="@user.Id" method="post"
+                                      data-confirm="@($"{user.DisplayName} kalıcı olarak silinsin mi?")">
+                                    <button type="submit" class="button danger" disabled="@user.HasHistory"
+                                            title="@(user.HasHistory ? "İşlem geçmişi olan kullanıcı silinemez; pasifleştirin." : "")">Sil</button>
+                                </form>
+                            }
+                        </div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="source-note">İşlem geçmişi olan kullanıcı, satış, takas ve bakiye kayıtları korunsun diye silinemez; pasifleştirilir
+        ve giriş yapamaz. Sistemde her zaman en az bir aktif yönetici kalır (<code>son_yonetici</code>).</p>
+</section>

@@ -36,6 +36,10 @@ public sealed class TradesController(TradeService trades, UserManager<AppUser> u
     public async Task<IActionResult> Reject(int id) =>
         Finish(await trades.RejectAsync(UserId, id), "Takas teklifi reddedildi.");
 
+    [HttpPost("{id:int}/iptal")]
+    public async Task<IActionResult> Cancel(int id) =>
+        Finish(await trades.CancelAsync(UserId, id), "Takas teklifi iptal edildi.");
+
     private IActionResult Finish(string? error, string success)
     {
         TempData[error is null ? "Success" : "Error"] = error ?? success;

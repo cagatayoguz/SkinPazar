@@ -1,0 +1,147 @@
+@using System.Globalization
+@using System.Security.Claims
+@model SkinPage
+@{
+    var skin = Model.Skin;
+    ViewData["Title"] = skin.Name;
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var here = Context.Request.Path + Context.Request.QueryString;
+    var stats = Model.Stats;
+
+    // Satış geçmişi grafiği (sunucuda çizilen SVG).
+    const double width = 640, height = 200, pad = 26;
+    var points = Model.History;
+    var minPrice = points.Count > 0 ? (double)points.Min(p => p.Price) : 0;
+    var maxPrice = points.Count > 0 ? (double)points.Max(p => p.Price) : 0;
+    var span = Math.Max(maxPrice - minPrice, 1);
+    double X(int i) => points.Count == 1 ? width / 2 : pad + i * (width - 2 * pad) / (points.Count - 1);
+    double Y(decimal price) => height - pad - ((double)price - minPrice) / span * (height - 2 * pad);
+    string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+    var line = string.Join(" ", points.Select((p, i) => $"{F(X(i))},{F(Y(p.Price))}"));
+}
+<a asp-action="Index" class="text-link back-link">← Pazara dön</a>
+<section class="skin-hero panel" style="--rarity: @skin.Rarity.Color">
+    <div class="skin-hero-art"><partial name="_ItemArt" model="Ui.Art(skin)" /></div>
+    <div class="skin-hero-copy">
+        <span class="category-label">@skin.Category.Name</span>
+        <h1>@skin.Name</h1>
+        <partial name="_Rarity" model="skin.Rarity" />
+        <dl class="mini-stats">
+            <div><dt>En düşük ilan</dt><dd>@(stats.LowestPrice is { } low ? Ui.Money(low) + " KP" : "—")</dd></div>
+            <div><dt>Ortalama satış</dt><dd>@(stats.AvgSalePrice is { } avg ? Ui.Money(avg) + " KP" : "—")</dd></div>
+            <div><dt>Satış</dt><dd>@Ui.Number(stats.SalesCount)</dd></div>
+            <div><dt>Dolaşımda</dt><dd>@Ui.Number(stats.ItemsInCirculation) eşya</dd></div>
+        </dl>
+        @if (userId is not null)
+        {
+            <form asp-action="Favorite" asp-route-skinId="@skin.Id" method="post">
+                <input type="hidden" name="returnUrl" value="@here" />
+                <button type="submit" class="button @(Model.IsFavorite ? "secondary" : "ghost")">
+                    <span class="heart @(Model.IsFavorite ? "on" : "")" aria-hidden="true">♥</span>
+                    @(Model.IsFavorite ? "Favorilerde" : "Favorilere ekle")
+                </button>
+            </form>
+        }
+        <p class="source-note">Veriler <code>v_skin_istatistikleri</code> view'ından okunur.</p>
+    </div>
+</section>
+
+<div class="skin-grid">
+    <section class="panel section-panel">
+        <h2>Satış geçmişi</h2>
+        @if (points.Count == 0)
+        {
+            <p class="muted">Bu skin henüz satılmadı. İlk satış burada bir grafik olarak görünecek.</p>
+        }
+        else
+        {
+            <svg class="price-chart" viewBox="0 0 @F(width) @F(height)" role="img"
+                 aria-label="@skin.Name satış fiyatları, en düşük @Ui.Money((decimal)minPrice) KP, en yüksek @Ui.Money((decimal)maxPrice) KP">
+                <line x1="@F(pad)" x2="@F(width - pad)" y1="@F(height - pad)" y2="@F(height - pad)" class="axis" />
+                @if (points.Count > 1)
+                {
+                    <polyline points="@line" class="chart-line" />
+                }
+                @for (var i = 0; i < points.Count; i++)
+                {
+                    <circle cx="@F(X(i))" cy="@F(Y(points[i].Price))" r="5" class="chart-dot">
+                        <title>@Ui.Date(points[i].At) · @Ui.Money(points[i].Price) KP · float @Ui.Wear(points[i].Wear)</title>
+                    </circle>
+                }
+            </svg>
+            <p class="chart-legend"><span>En düşük <strong>@Ui.Money((decimal)minPrice) KP</strong></span>
+                <span>En yüksek <strong>@Ui.Money((decimal)maxPrice) KP</strong></span></p>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Tarih</th><th>Fiyat</th><th>Float</th></tr></thead>
+                    <tbody>
+                        @foreach (var point in points.Reverse())
+                        {
+                            <tr><td>@Ui.Date(point.At)</td><td>@Ui.Money(point.Price) KP</td><td class="mono">@Ui.Wear(point.Wear)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <section class="panel section-panel">
+        <h2>Çıktığı kasalar</h2>
+        @if (Model.Cases.Count == 0)
+        {
+            <p class="muted">Bu skin hiçbir kasada bulunmuyor.</p>
+        }
+        else
+        {
+            <ul class="odds-list">
+                @foreach (var odds in Model.Cases)
+                {
+                    <li>
+                        <a asp-controller="Cases" asp-action="Detail" asp-route-id="@odds.CaseId">@odds.CaseName</a>
+                        <span class="odds-bar"><span style="width: @Ui.Css(Math.Min(odds.ChancePercent, 100))%"></span></span>
+                        <strong>@Ui.Percent(odds.ChancePercent)</strong>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+<section class="skin-listings">
+    <div class="result-bar"><div><h2>Bu skinin ilanları</h2><p>@Model.Listings.Count aktif ilan · en ucuzdan pahalıya</p></div></div>
+    @if (Model.Listings.Count == 0)
+    {
+        <div class="empty"><span class="empty-icon" aria-hidden="true">🛍️</span><h3>Şu an aktif ilan yok</h3>
+            <p>Favorilerine ekleyip daha sonra tekrar bakabilirsin.</p></div>
+    }
+    <div class="card-grid wide-grid">
+        @foreach (var listing in Model.Listings)
+        {
+            <article class="item-card compact" style="--rarity: @skin.Rarity.Color">
+                <div class="card-info">
+                    <span class="category-label">İlan #@listing.Id · eşya #@listing.ItemId</span>
+                    <partial name="_Wear" model="listing.Item.Wear" />
+                    <div class="card-bottom">
+                        <strong class="price">@Ui.Money(listing.Price) <span>KP</span></strong>
+                        @if (userId == listing.SellerId)
+                        {
+                            <a asp-controller="Inventory" asp-action="Index" class="button quiet">Senin ilanın</a>
+                        }
+                        else if (userId is null)
+                        {
+                            <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@here" class="button market-action">Satın al</a>
+                        }
+                        else
+                        {
+                            <form asp-action="Buy" asp-route-id="@listing.Id" method="post"
+                                  data-confirm="@($"{skin.Name} için {Ui.Money(listing.Price)} KP ödemeyi onaylıyor musunuz?")">
+                                <input type="hidden" name="displayedPrice" value="@listing.Price.ToString(CultureInfo.InvariantCulture)" />
+                                <input type="hidden" name="returnUrl" value="@here" />
+                                <button type="submit" class="button market-action">Satın al <span aria-hidden="true">↗</span></button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+</section>

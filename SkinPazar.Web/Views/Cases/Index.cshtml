@@ -1,0 +1,43 @@
+@model CasesPage
+@{
+    ViewData["Title"] = "Kasalar";
+}
+<section class="cases-hero">
+    <div>
+        <span class="eyebrow">Yeni · Kasa açma</span>
+        <h1>Şansını dene.</h1>
+        <p>Her kasanın içeriği ve çıkma olasılıkları açıkça listelenir. Kasa açıldığında bakiye düşer, rastgele seçilen
+            skin rastgele bir float değeriyle envanterine eklenir. Hepsi tek bir PostgreSQL fonksiyonunda, tek transaction'da.</p>
+    </div>
+    <code class="hero-code">SELECT skin_pazar.kasa_ac(kasa_id, kullanici_id);</code>
+</section>
+
+@if (Model.Cases.Count == 0)
+{
+    <div class="empty"><span class="empty-icon" aria-hidden="true">📦</span><h2>Şu an açılabilir kasa yok</h2>
+        <p>Demo kurulumu kasaları otomatik ekler. Yönetici SQL ile yeni kasa tanımlayabilir.</p></div>
+}
+<div class="case-grid">
+    @foreach (var card in Model.Cases)
+    {
+        <a class="case-card" asp-action="Detail" asp-route-id="@card.Case.Id" style="--case: @card.Case.Color">
+            <partial name="_Crate" model="card.Case.Color" />
+            <div class="case-info">
+                <h2>@card.Case.Name</h2>
+                <p>@card.Case.Description</p>
+                <div class="case-peek" aria-label="Kasadaki skinler">
+                    @foreach (var odds in card.Odds)
+                    {
+                        <span style="--rarity: @odds.RarityColor; flex-grow: @odds.Weight" title="@odds.SkinName · @Ui.Percent(odds.ChancePercent)"></span>
+                    }
+                </div>
+                <div class="case-meta">
+                    <strong class="price">@Ui.Money(card.Case.Price) <span>KP</span></strong>
+                    <span class="muted">@card.Odds.Count skin · @Ui.Number(card.Openings) açılış</span>
+                </div>
+            </div>
+        </a>
+    }
+</div>
+
+<partial name="_RecentDrops" model="Model.Recent" />

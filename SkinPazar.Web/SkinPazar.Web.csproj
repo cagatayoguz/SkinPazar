@@ -9,5 +9,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.29" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
     <EmbeddedResource Include="Database/001_initial.sql" />
+    <EmbeddedResource Include="Database/002_kasa_ve_raporlar.sql" />
+    <EmbeddedResource Include="Database/003_turkce_tablo_adlari.sql" />
+    <EmbeddedResource Include="Database/004_crud_ve_raporlar.sql" />
   </ItemGroup>
 </Project>

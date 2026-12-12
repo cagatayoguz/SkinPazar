@@ -1,0 +1,88 @@
+@model ReportPage
+@{
+    ViewData["Title"] = "Raporlar";
+    var form = Model.Form;
+    var result = Model.Result;
+}
+<div class="page-heading">
+    <h1>Raporlar</h1>
+    <p>Bir rapor ve tarih aralığı seçin. Her rapor veritabanındaki parametreli bir fonksiyondan (<code>rapor_*</code>) okunur.</p>
+</div>
+<partial name="_AdminTabs" />
+
+<div class="report-cards">
+    @foreach (var report in Model.Reports)
+    {
+        <a class="report-card @(Model.Selected?.Key == report.Key ? "on" : "")"
+           asp-action="Reports" asp-route-rapor="@report.Key"
+           asp-route-baslangic="@(form.Baslangic?.ToString("yyyy-MM-dd"))" asp-route-bitis="@(form.Bitis?.ToString("yyyy-MM-dd"))">
+            <strong>@report.Title</strong>
+            <span>@report.Description</span>
+            <code>@(report.Function)()</code>
+        </a>
+    }
+</div>
+
+<form asp-action="Reports" method="get" class="panel section-panel report-form">
+    <div class="field">
+        <label for="rapor">Rapor</label>
+        <select id="rapor" name="rapor" required>
+            <option value="">Rapor seçin</option>
+            @foreach (var report in Model.Reports)
+            {
+                <option value="@report.Key" selected="@(Model.Selected?.Key == report.Key)">@report.Title</option>
+            }
+        </select>
+    </div>
+    <div class="field"><label for="baslangic">Başlangıç</label>
+        <input id="baslangic" name="baslangic" type="date" value="@(form.Baslangic?.ToString("yyyy-MM-dd"))" /></div>
+    <div class="field"><label for="bitis">Bitiş</label>
+        <input id="bitis" name="bitis" type="date" value="@(form.Bitis?.ToString("yyyy-MM-dd"))" /></div>
+    <div class="field"><label for="adet">Kayıt sayısı</label>
+        <input id="adet" name="adet" type="number" min="1" max="100" value="@(form.Adet ?? 10)" /></div>
+    <button type="submit" class="button primary">Raporu getir</button>
+</form>
+<div asp-validation-summary="All" class="validation" role="alert"></div>
+
+@if (Model.Selected is not null && result is not null)
+{
+    <section class="panel section-panel">
+        <div class="section-heading">
+            <h2>@Model.Selected.Title</h2>
+            <span class="muted">@result.Rows.Count satır · @result.ElapsedMs ms</span>
+        </div>
+        <p class="source-note">Çalıştırılan sorgu: <code>@Model.Sql</code></p>
+        @if (result.Error is not null)
+        {
+            <div class="feedback error" role="alert"><span class="feedback-icon" aria-hidden="true">!</span>@result.Error</div>
+        }
+        else if (result.Rows.Count == 0)
+        {
+            <p class="muted">Bu aralıkta kayıt yok.</p>
+        }
+        else
+        {
+            <div class="table-scroll result-table">
+                <table class="dense">
+                    <thead><tr>@foreach (var column in result.Columns) { <th>@(column.Replace("_", " "))</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var row in result.Rows)
+                        {
+                            <tr>
+                                @foreach (var value in row)
+                                {
+                                    <td>@(value == "NULL" ? "—" : value)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+else
+{
+    <div class="empty"><span class="empty-icon" aria-hidden="true">📈</span><h2>Bir rapor seçin</h2>
+        <p>Varsayılan aralık son 30 gündür.</p></div>
+}

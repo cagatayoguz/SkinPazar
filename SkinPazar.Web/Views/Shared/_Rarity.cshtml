@@ -1,0 +1,5 @@
+@model Rarity?
+@if (Model is not null)
+{
+    <span class="rarity-tag" style="--rarity: @Model.Color"><span aria-hidden="true"></span>@Model.Name</span>
+}

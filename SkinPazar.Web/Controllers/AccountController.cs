@@ -24,9 +24,10 @@ public sealed class AccountController(AccountService account) : Controller
             return Url.IsLocalUrl(form.ReturnUrl)
                 ? LocalRedirect(form.ReturnUrl!) : RedirectToAction("Index", "Market");
 
-        ModelState.AddModelError("", result.IsLockedOut
-            ? "Çok fazla giriş denemesi yapıldı. Birkaç dakika sonra tekrar deneyin."
-            : "E-posta adresi veya parola hatalı.");
+        ModelState.AddModelError("", !result.IsLockedOut ? "E-posta adresi veya parola hatalı."
+            : await account.IsDeactivatedAsync(form.Email)
+                ? "Bu hesap yönetici tarafından pasifleştirildi."
+                : "Çok fazla giriş denemesi yapıldı. Birkaç dakika sonra tekrar deneyin.");
         return View(form);
     }
 

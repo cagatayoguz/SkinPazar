@@ -1,5 +1,17 @@
 @model decimal
+@{
+    var condition = Ui.Condition(Model);
+}
 <div class="wear">
-    <div class="wear-label"><span>Aşınma (float)</span><span class="mono">@Ui.Wear(Model)</span></div>
+    <div class="wear-label">
+        <span>
+            @(condition?.Name ?? "Aşınma (float)")
+            @if (condition is not null)
+            {
+                <b class="condition-code">@condition.Code</b>
+            }
+        </span>
+        <span class="mono">@Ui.Wear(Model)</span>
+    </div>
     <div class="wear-track" aria-hidden="true"><span style="left: @Ui.WearPercent(Model)"></span></div>
 </div>

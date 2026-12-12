@@ -1,0 +1,51 @@
+@model CaseDetailPage
+@{
+    var item = Model.Case;
+    ViewData["Title"] = item.Name;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+<a asp-action="Index" class="text-link back-link">← Tüm kasalar</a>
+<section class="case-detail panel" style="--case: @item.Color">
+    <partial name="_Crate" model="item.Color" />
+    <div class="case-detail-copy">
+        <span class="eyebrow">Kasa #@item.Id</span>
+        <h1>@item.Name</h1>
+        <p>@item.Description</p>
+        <div class="case-buy">
+            <strong class="price big">@Ui.Money(item.Price) <span>KP</span></strong>
+            @if (signedIn)
+            {
+                <form asp-action="Open" asp-route-id="@item.Id" method="post"
+                      data-confirm="@($"{item.Name} için {Ui.Money(item.Price)} KP ödeyip kasayı açmak istiyor musunuz?")">
+                    <button type="submit" class="button primary open-button">Kasayı aç <span aria-hidden="true">✨</span></button>
+                </form>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="button primary open-button">Açmak için giriş yap</a>
+            }
+        </div>
+    </div>
+</section>
+
+<div class="result-bar">
+    <div><h2>Kasanın içeriği</h2><p>Olasılıklar <code>v_kasa_olasiliklari</code> view'ında pencere fonksiyonuyla hesaplanır.</p></div>
+</div>
+<div class="card-grid odds-grid">
+    @foreach (var odds in Model.Odds)
+    {
+        <article class="item-card" style="--rarity: @odds.RarityColor">
+            <partial name="_ItemArt" model="Ui.Art(odds)" />
+            <div class="card-info">
+                <span class="category-label rarity-text">@odds.RarityName</span>
+                <h3><a asp-controller="Market" asp-action="Skin" asp-route-id="@odds.SkinId" class="card-title-link">@odds.SkinName</a></h3>
+                <div class="chance">
+                    <span class="odds-bar"><span style="width: @Ui.Css(Math.Min(odds.ChancePercent * 2, 100))%"></span></span>
+                    <strong>@Ui.Percent(odds.ChancePercent)</strong>
+                </div>
+            </div>
+        </article>
+    }
+</div>
+
+<partial name="_RecentDrops" model="Model.Recent" />

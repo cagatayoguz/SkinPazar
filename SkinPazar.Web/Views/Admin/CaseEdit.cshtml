@@ -1,0 +1,59 @@
+@using System.Globalization
+@model CaseEditPage
+@{
+    var form = Model.Form;
+    ViewData["Title"] = Model.Id.HasValue ? "Kasayı düzenle" : "Kasa ekle";
+    var total = form.Weights.Where(w => w > 0).Sum();
+}
+<section class="editor panel wide-editor">
+    <a asp-action="Cases" class="text-link back-link">← Kasa yönetimine dön</a>
+    <h1>@ViewData["Title"]</h1>
+    @if (Model.Openings > 0)
+    {
+        <p class="muted">Bu kasa @Model.Openings kez açıldı. Fiyat değişikliği geçmiş açılışları etkilemez (<code>kasa_acilislari.price_paid</code>).</p>
+    }
+    <form asp-action="CaseEdit" asp-route-id="@Model.Id" method="post" class="stack">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="field"><label for="Name">Kasa adı</label><input id="Name" name="Name" value="@form.Name" maxlength="60" required /></div>
+        <div class="field"><label for="Description">Açıklama</label><input id="Description" name="Description" value="@form.Description" maxlength="200" /></div>
+        <div class="split-fields">
+            <div class="field"><label for="Price">Fiyat (KP)</label>
+                <input id="Price" name="Price" value="@form.Price.ToString("0.00", CultureInfo.CurrentCulture)" inputmode="decimal" required /></div>
+            <div class="field"><label for="Color">Renk</label><input id="Color" name="Color" type="color" value="@form.Color.ToLowerInvariant()" /></div>
+        </div>
+        <label class="check-field">
+            <input type="checkbox" name="IsActive" value="true" checked="@form.IsActive" />
+            <input type="hidden" name="IsActive" value="false" />
+            <span>Aktif (oyuncular açabilir)</span>
+        </label>
+
+        <fieldset>
+            <legend>İçerik ve ağırlıklar</legend>
+            <p class="muted small">Ağırlık göreli çıkma şansıdır: olasılık = ağırlık / toplam ağırlık. 0 yazılan skin kasada yer almaz.</p>
+            <div class="table-scroll">
+                <table class="dense weight-table">
+                    <thead><tr><th>Skin</th><th>Nadirlik</th><th>Ağırlık</th><th>Olasılık</th></tr></thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Skins.Count; i++)
+                        {
+                            var skin = Model.Skins[i];
+                            var weight = i < form.Weights.Length ? form.Weights[i] : 0;
+                            <tr>
+                                <td><span class="dot" style="--rarity: @skin.Rarity.Color" aria-hidden="true"></span>@skin.Name
+                                    <span class="muted">· @skin.Category.Name</span></td>
+                                <td><partial name="_Rarity" model="skin.Rarity" /></td>
+                                <td>
+                                    <input type="hidden" name="SkinIds" value="@skin.Id" />
+                                    <input type="number" name="Weights" value="@weight" min="0" max="1000000" step="1" required
+                                           class="weight-input" aria-label="@skin.Name ağırlığı" />
+                                </td>
+                                <td class="mono chance-cell">@(total > 0 && weight > 0 ? Ui.Percent(Math.Round(100m * weight / total, 2)) : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </fieldset>
+        <button type="submit" class="button primary">Kaydet</button>
+    </form>
+</section>

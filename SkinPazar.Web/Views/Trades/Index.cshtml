@@ -2,10 +2,17 @@
 @{
     ViewData["Title"] = "Takaslar";
     var partnerSelected = Model.Partners.Any(partner => partner.Id == Model.Form.RecipientId);
+    var pending = Model.Offers.Count(offer => offer.Status == TradeOffer.Pending && offer.RecipientId == Model.UserId);
 }
 <div class="page-heading">
     <h1>Takaslar</h1>
-    <p>İlanda olmayan iki eşyayı birebir takas edin.</p>
+    <p>
+        İlanda olmayan iki eşyayı birebir takas edin.
+        @if (pending > 0)
+        {
+            <strong class="pending-note">@pending teklif yanıtını bekliyor.</strong>
+        }
+    </p>
 </div>
 <div class="trade-layout">
     <section class="panel section-panel">
@@ -20,7 +27,7 @@
             <form asp-action="Index" method="get" class="stack">
                 <div class="field">
                     <label for="recipientId">Takas ortağı</label>
-                    <select id="recipientId" name="recipientId" required>
+                    <select id="recipientId" name="recipientId" required data-auto-submit>
                         <option value="">Oyuncu seçin</option>
                         @foreach (var partner in Model.Partners)
                         {
@@ -28,7 +35,7 @@
                         }
                     </select>
                 </div>
-                <button type="submit" class="button secondary">Envanteri göster</button>
+                <noscript><button type="submit" class="button secondary">Envanteri göster</button></noscript>
             </form>
             @if (partnerSelected)
             {
@@ -40,17 +47,18 @@
                             <option value="">Eşya seçin</option>
                             @foreach (var item in Model.OwnItems)
                             {
-                                <option value="@item.Id">@item.Skin.Name · @Ui.Wear(item.Wear) · #@item.Id</option>
+                                <option value="@item.Id">@item.Skin.Name · @item.Skin.Rarity.Name · @Ui.Wear(item.Wear) · #@item.Id</option>
                             }
                         </select>
                     </div>
+                    <div class="swap-divider" aria-hidden="true"><span>⇅</span></div>
                     <div class="field">
                         <label asp-for="Form.RequestedItemId">Alacağın eşya</label>
                         <select asp-for="Form.RequestedItemId" required>
                             <option value="">Eşya seçin</option>
                             @foreach (var item in Model.PartnerItems)
                             {
-                                <option value="@item.Id">@item.Skin.Name · @Ui.Wear(item.Wear) · #@item.Id</option>
+                                <option value="@item.Id">@item.Skin.Name · @item.Skin.Rarity.Name · @Ui.Wear(item.Wear) · #@item.Id</option>
                             }
                         </select>
                     </div>
@@ -58,6 +66,7 @@
                 </form>
             }
         }
+        <p class="source-note">Eşyalardan birinin sahibi değişirse bekleyen teklifler <code>envanter_takaslari_gecersiz_kil</code> trigger'ı ile otomatik olarak geçersiz kalır.</p>
     </section>
     <section class="panel section-panel">
         <h2>Takas teklifleri</h2>
@@ -68,7 +77,9 @@
         @foreach (var offer in Model.Offers)
         {
             var incoming = offer.RecipientId == Model.UserId;
-            <article class="trade-offer">
+            var give = incoming ? offer.RequestedItem : offer.OfferedItem;
+            var take = incoming ? offer.OfferedItem : offer.RequestedItem;
+            <article class="trade-offer status-@offer.Status">
                 <div class="trade-heading">
                     <div>
                         <h3>@(incoming ? offer.Sender.DisplayName : offer.Recipient.DisplayName)</h3>
@@ -76,12 +87,18 @@
                     </div>
                     <span class="status @offer.Status">@Ui.TradeStatus(offer.Status)</span>
                 </div>
-                <dl class="trade-items">
-                    <div><dt>Vereceğin eşya</dt><dd>@(incoming ? offer.RequestedItem.Skin.Name : offer.OfferedItem.Skin.Name)</dd></div>
+                <div class="trade-items">
+                    <div class="trade-item" style="--rarity: @give.Skin.Rarity.Color">
+                        <partial name="_ItemArt" model="Ui.Art(give.Skin)" />
+                        <div><small>Vereceğin</small><strong>@give.Skin.Name</strong><span class="mono">@Ui.Wear(give.Wear)</span></div>
+                    </div>
                     <span class="swap-icon" aria-hidden="true">⇄</span>
-                    <div><dt>Alacağın eşya</dt><dd>@(incoming ? offer.OfferedItem.Skin.Name : offer.RequestedItem.Skin.Name)</dd></div>
-                </dl>
-                @if (incoming && offer.Status == TradeOffer.Pending)
+                    <div class="trade-item" style="--rarity: @take.Skin.Rarity.Color">
+                        <partial name="_ItemArt" model="Ui.Art(take.Skin)" />
+                        <div><small>Alacağın</small><strong>@take.Skin.Name</strong><span class="mono">@Ui.Wear(take.Wear)</span></div>
+                    </div>
+                </div>
+                @if (offer.Status == TradeOffer.Pending && incoming)
                 {
                     <div class="actions">
                         <form asp-action="Accept" asp-route-id="@offer.Id" method="post" data-confirm="Bu takası kabul ediyor musunuz?">
@@ -89,6 +106,14 @@
                         </form>
                         <form asp-action="Reject" asp-route-id="@offer.Id" method="post">
                             <button type="submit" class="button danger">Reddet</button>
+                        </form>
+                    </div>
+                }
+                else if (offer.Status == TradeOffer.Pending)
+                {
+                    <div class="actions">
+                        <form asp-action="Cancel" asp-route-id="@offer.Id" method="post" data-confirm="Teklifi geri çekmek istiyor musunuz?">
+                            <button type="submit" class="button quiet">Teklifi geri çek</button>
                         </form>
                     </div>
                 }

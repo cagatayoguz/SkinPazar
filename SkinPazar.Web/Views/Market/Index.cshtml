@@ -4,18 +4,32 @@
 @{
     ViewData["Title"] = "Skin Pazarı";
     var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var here = Context.Request.Path + Context.Request.QueryString;
+    var summary = Model.Summary;
 }
 <section class="market-hero">
     <div class="hero-copy">
-        <h1>Skin Pazarı</h1>
-        <p>Koleksiyonuna yeni bir parça ekle. İlanları fiyat ve aşınmaya göre keşfet.</p>
-        <a class="hero-link" href="#sonuclar">İlanları incele <span aria-hidden="true">↓</span></a>
+        <span class="eyebrow">Kasa · Skin Pazarı</span>
+        <h1>Koleksiyonunu<br />parlat.</h1>
+        <p>İlanları nadirlik, aşınma ve fiyata göre keşfet. Kasa aç, takas yap, serini büyüt.</p>
+        <div class="hero-actions">
+            <a class="button primary" href="#sonuclar">İlanları incele <span aria-hidden="true">↓</span></a>
+            <a class="button ghost" asp-controller="Cases" asp-action="Index">Kasa aç <span aria-hidden="true">🎁</span></a>
+        </div>
     </div>
     <div class="hero-visual art-violet" aria-hidden="true">
         <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
         <span class="orbit orbit-three"></span><span class="art-sprite"></span>
     </div>
 </section>
+
+<dl class="stat-strip" aria-label="Pazar özeti">
+    <div><dt>Aktif ilan</dt><dd data-count="@summary.ActiveListingCount">@Ui.Number(summary.ActiveListingCount)</dd></div>
+    <div><dt>Tamamlanan satış</dt><dd data-count="@summary.SaleCount">@Ui.Number(summary.SaleCount)</dd></div>
+    <div><dt>İşlem hacmi</dt><dd>@Ui.Money(summary.SalesVolume) <small>KP</small></dd></div>
+    <div><dt>Açılan kasa</dt><dd data-count="@summary.CaseOpeningCount">@Ui.Number(summary.CaseOpeningCount)</dd></div>
+    <div><dt>Oyuncu</dt><dd data-count="@summary.UserCount">@Ui.Number(summary.UserCount)</dd></div>
+</dl>
 
 <div class="market-layout">
     <aside class="filter-panel panel" aria-label="Pazar filtreleri">
@@ -37,6 +51,26 @@
                     @foreach (var category in Model.Categories)
                     {
                         <option value="@category.Id">@category.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label asp-for="Filter.RarityId">Nadirlik</label>
+                <select asp-for="Filter.RarityId">
+                    <option value="">Tüm nadirlikler</option>
+                    @foreach (var rarity in Model.Rarities)
+                    {
+                        <option value="@rarity.Id">@rarity.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label asp-for="Filter.Condition">Aşınma durumu</label>
+                <select asp-for="Filter.Condition">
+                    <option value="">Tüm durumlar</option>
+                    @foreach (var condition in Ui.Conditions)
+                    {
+                        <option value="@condition.Code">@condition.Name</option>
                     }
                 </select>
             </div>
@@ -67,6 +101,13 @@
                     </div>
                 </div>
             </fieldset>
+            @if (userId is not null)
+            {
+                <label class="check-field">
+                    <input type="checkbox" name="Filter.FavoritesOnly" value="true" checked="@Model.Filter.FavoritesOnly" />
+                    <span>Yalnızca favorilerim <span aria-hidden="true">♥</span></span>
+                </label>
+            }
             <button class="button primary" type="submit">Filtreleri uygula</button>
         </form>
     </aside>
@@ -79,13 +120,16 @@
                     <option value="newest">En yeniler</option>
                     <option value="price-asc">En düşük fiyat</option>
                     <option value="price-desc">En yüksek fiyat</option>
+                    <option value="wear-asc">En temiz (düşük float)</option>
+                    <option value="rarity-desc">En nadir</option>
                 </select>
             </div>
         </div>
         <div asp-validation-summary="All" class="validation" role="alert"></div>
         @if (Model.Listings.Count == 0)
         {
-            <div class="empty"><h3>İlan bulunamadı</h3><p>Aramayı genişletmek için filtreleri değiştirebilirsiniz.</p>
+            <div class="empty"><span class="empty-icon" aria-hidden="true">🔍</span><h3>İlan bulunamadı</h3>
+                <p>Aramayı genişletmek için filtreleri değiştirebilir ya da bir kasa açabilirsin.</p>
                 <a asp-action="Index" class="button secondary">Filtreleri temizle</a>
             </div>
         }
@@ -93,11 +137,24 @@
             @foreach (var listing in Model.Listings)
             {
                 var skin = listing.Item.Skin;
-                <article class="item-card">
-                    <partial name="_ItemArt" model="skin" />
+                var favorite = Model.FavoriteSkinIds.Contains(skin.Id);
+                <article class="item-card" style="--rarity: @skin.Rarity.Color">
+                    <div class="card-media">
+                        <a asp-action="Skin" asp-route-id="@skin.Id" tabindex="-1" aria-hidden="true">
+                            <partial name="_ItemArt" model="Ui.Art(skin)" />
+                        </a>
+                        @if (userId is not null)
+                        {
+                            <form asp-action="Favorite" asp-route-skinId="@skin.Id" method="post" class="fav-form">
+                                <input type="hidden" name="returnUrl" value="@here" />
+                                <button type="submit" class="fav-button @(favorite ? "on" : "")" aria-pressed="@(favorite ? "true" : "false")"
+                                        aria-label="@(favorite ? $"{skin.Name} favorilerden çıkar" : $"{skin.Name} favorilere ekle")">♥</button>
+                            </form>
+                        }
+                    </div>
                     <div class="card-info">
-                        <span class="category-label">@skin.Category.Name</span>
-                        <h3>@skin.Name</h3>
+                        <span class="category-label">@skin.Category.Name <span>·</span> <span class="rarity-text">@skin.Rarity.Name</span></span>
+                        <h3><a asp-action="Skin" asp-route-id="@skin.Id" class="card-title-link">@skin.Name</a></h3>
                         <partial name="_Wear" model="listing.Item.Wear" />
                         <div class="card-bottom">
                             <strong class="price">@Ui.Money(listing.Price) <span>KP</span></strong>

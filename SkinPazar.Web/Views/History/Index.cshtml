@@ -1,12 +1,62 @@
 @model HistoryPage
 @{
     ViewData["Title"] = "İşlem Geçmişi";
+    var income = Model.Movements.Where(m => m.Delta > 0).Sum(m => m.Delta);
+    var spent = Model.Movements.Where(m => m.Delta < 0).Sum(m => -m.Delta);
 }
 <div class="page-heading">
     <h1>İşlem Geçmişi</h1>
-    <p>Alımlar, satışlar ve sanal bakiye hareketleri.</p>
+    <p>Alımlar, satışlar, kasa açılışları ve sanal bakiye hareketleri.</p>
 </div>
+<dl class="stat-strip compact-strip">
+    <div><dt>Toplam giriş</dt><dd class="positive">+@Ui.Money(income) <small>KP</small></dd></div>
+    <div><dt>Toplam çıkış</dt><dd class="negative">−@Ui.Money(spent) <small>KP</small></dd></div>
+    <div><dt>Alım / satış</dt><dd>@Model.Sales.Count</dd></div>
+    <div><dt>Açılan kasa</dt><dd>@Model.Openings.Count</dd></div>
+</dl>
 <div class="section-stack">
+    <section class="panel section-panel">
+        <h2>Bakiye hareketleri</h2>
+        @if (Model.Movements.Count == 0)
+        {
+            <p class="muted">Henüz bakiye hareketiniz yok.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Tarih</th><th>Neden</th><th>Değişim</th><th>Sonraki bakiye</th><th>Kaynak</th></tr></thead>
+                    <tbody>
+                        @foreach (var movement in Model.Movements)
+                        {
+                            <tr>
+                                <td>@Ui.Date(movement.CreatedAt)</td>
+                                <td><span class="reason reason-@movement.Reason"><span aria-hidden="true">@Ui.MovementIcon(movement.Reason)</span> @Ui.MovementReason(movement.Reason)</span></td>
+                                <td class="@(movement.Delta < 0 ? "negative" : "positive")">
+                                    @(movement.Delta < 0 ? "−" : "+")@Ui.Money(Math.Abs(movement.Delta)) KP
+                                </td>
+                                <td>@Ui.Money(movement.BalanceAfter) KP</td>
+                                <td class="muted mono">
+                                    @if (movement.SaleId is { } saleId)
+                                    {
+                                        <text>satış #@saleId</text>
+                                    }
+                                    else if (movement.CaseOpeningId is { } openingId)
+                                    {
+                                        <a asp-controller="Cases" asp-action="Result" asp-route-id="@openingId" class="text-link">kasa #@openingId</a>
+                                    }
+                                    else
+                                    {
+                                        <text>—</text>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
     <section class="panel section-panel">
         <h2>Alım ve satışlar</h2>
         @if (Model.Sales.Count == 0)
@@ -22,8 +72,9 @@
                         @foreach (var sale in Model.Sales)
                         {
                             var buyer = sale.BuyerId == Model.UserId;
+                            var skin = sale.Listing.Item.Skin;
                             <tr>
-                                <td><strong>@sale.Listing.Item.Skin.Name</strong></td>
+                                <td><span class="dot" style="--rarity: @skin.Rarity.Color" aria-hidden="true"></span><strong>@skin.Name</strong></td>
                                 <td>@(buyer ? "Alım" : "Satış")</td>
                                 <td>@Ui.Money(sale.Listing.Price) KP</td>
                                 <td>@Ui.Money(sale.Commission) KP</td>
@@ -39,25 +90,27 @@
         }
     </section>
     <section class="panel section-panel">
-        <h2>Bakiye hareketleri</h2>
-        @if (Model.Movements.Count == 0)
+        <h2>Kasa açılışları</h2>
+        @if (Model.Openings.Count == 0)
         {
-            <p class="muted">Henüz bakiye hareketiniz yok.</p>
+            <p class="muted">Henüz kasa açmadınız. <a asp-controller="Cases" asp-action="Index" class="text-link">İlk kasanı aç</a></p>
         }
         else
         {
             <div class="table-scroll">
                 <table>
-                    <thead><tr><th>Tarih</th><th>Değişim</th><th>Sonraki bakiye</th></tr></thead>
+                    <thead><tr><th>Kasa</th><th>Çıkan eşya</th><th>Nadirlik</th><th>Float</th><th>Ödenen</th><th>Tarih</th></tr></thead>
                     <tbody>
-                        @foreach (var movement in Model.Movements)
+                        @foreach (var opening in Model.Openings)
                         {
+                            var skin = opening.Item.Skin;
                             <tr>
-                                <td>@Ui.Date(movement.CreatedAt)</td>
-                                <td class="@(movement.Delta < 0 ? "negative" : "positive")">
-                                    @(movement.Delta < 0 ? "−" : "+")@Ui.Money(Math.Abs(movement.Delta)) KP
-                                </td>
-                                <td>@Ui.Money(movement.BalanceAfter) KP</td>
+                                <td>@opening.Case.Name</td>
+                                <td><span class="dot" style="--rarity: @skin.Rarity.Color" aria-hidden="true"></span><strong>@skin.Name</strong></td>
+                                <td><partial name="_Rarity" model="skin.Rarity" /></td>
+                                <td class="mono">@Ui.Wear(opening.Item.Wear)</td>
+                                <td class="negative">−@Ui.Money(opening.PricePaid) KP</td>
+                                <td class="muted">@Ui.Date(opening.CreatedAt)</td>
                             </tr>
                         }
                     </tbody>
