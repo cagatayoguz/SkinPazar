@@ -205,7 +205,8 @@ public sealed class AdminController(CatalogService catalog, AdminService admin, 
         return await SkinEditorAsync(id, new SkinForm
         {
             Name = skin?.Name ?? "", CategoryId = skin?.CategoryId ?? 0,
-            RarityId = skin?.RarityId ?? 0, ImageKey = skin?.ImageKey ?? ""
+            RarityId = skin?.RarityId ?? 0, ImageKey = skin?.ImageKey ?? "",
+            ImageUrl = skin?.ImageUrl, WeaponType = skin?.WeaponType
         });
     }
 

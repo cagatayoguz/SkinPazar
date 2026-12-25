@@ -10,6 +10,8 @@ public sealed class MarketFilter
     public string? Query { get; set; }
     public int? CategoryId { get; set; }
     public short? RarityId { get; set; }
+    [StringLength(60)]
+    public string? WeaponType { get; set; }
 
     [StringLength(2)]
     public string? Condition { get; set; }
@@ -87,6 +89,12 @@ public sealed class SkinForm
     public short RarityId { get; set; }
     [Required(ErrorMessage = "Bir demo görseli seçin.")]
     public string ImageKey { get; set; } = "";
+    [StringLength(1024)]
+    [RegularExpression(@"https://community[.]akamai[.]steamstatic[.]com/economy/image/[A-Za-z0-9_-]+",
+        ErrorMessage = "Geçerli bir Steam CDN görseli adresi girin.")]
+    public string? ImageUrl { get; set; }
+    [StringLength(60)]
+    public string? WeaponType { get; set; }
 }
 
 public sealed class SettingsForm
@@ -177,7 +185,7 @@ public sealed class ReportForm
 // Sayfa modelleri
 // ---------------------------------------------------------------------
 public sealed record MarketPage(MarketFilter Filter, IReadOnlyList<Listing> Listings, IReadOnlyList<Category> Categories,
-    IReadOnlyList<Rarity> Rarities, IReadOnlySet<int> FavoriteSkinIds, MarketSummary Summary);
+    IReadOnlyList<Rarity> Rarities, IReadOnlySet<int> FavoriteSkinIds, MarketSummary Summary, IReadOnlyList<string> WeaponTypes);
 public sealed record InventoryRow(InventoryItem Item, Listing? Listing);
 public sealed record TradePartner(string Id, string Name);
 public sealed record TradesPage(IReadOnlyList<TradeOffer> Offers, string UserId, TradeForm Form,
@@ -199,7 +207,7 @@ public sealed record SchemaPage(IReadOnlyList<TableInfo> Tables, IReadOnlyList<C
     IReadOnlyList<RoutineInfo> Routines, IReadOnlyList<TriggerInfo> Triggers);
 public sealed record SqlPage(SqlForm Form, QueryResult? Result);
 public sealed record AuditPage(IReadOnlyList<AuditRow> Rows, string? Table, IReadOnlyList<string> Tables);
-public sealed record ArtModel(string ImageKey, string Name, string? Color);
+public sealed record ArtModel(string ImageKey, string Name, string? Color, string? ImageUrl = null);
 public sealed record QueryResult(IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, bool Truncated,
     long ElapsedMs, string? Error);
 public sealed record SampleQuery(string Title, string Sql);
@@ -266,6 +274,7 @@ public sealed class CaseOdds
     public int SkinId { get; set; }
     public string SkinName { get; set; } = "";
     public string ImageKey { get; set; } = "";
+    public string? ImageUrl { get; set; }
     public string RarityName { get; set; } = "";
     public string RarityColor { get; set; } = "";
     public short RarityOrder { get; set; }
@@ -280,6 +289,7 @@ public sealed class RecentDrop
     public string CaseName { get; set; } = "";
     public string SkinName { get; set; } = "";
     public string ImageKey { get; set; } = "";
+    public string? ImageUrl { get; set; }
     public string RarityColor { get; set; } = "";
     public decimal Wear { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -399,9 +409,9 @@ public static class Ui
     public static WearCondition? Condition(decimal wear) => Conditions.FirstOrDefault(c =>
         wear >= c.MinWear && (wear < c.MaxWear || (c.MaxWear == 1m && wear == 1m)));
 
-    public static ArtModel Art(Skin skin) => new(skin.ImageKey, skin.Name, skin.Rarity?.Color);
-    public static ArtModel Art(CaseOdds odds) => new(odds.ImageKey, odds.SkinName, odds.RarityColor);
-    public static ArtModel Art(RecentDrop drop) => new(drop.ImageKey, drop.SkinName, drop.RarityColor);
+    public static ArtModel Art(Skin skin) => new(skin.ImageKey, skin.Name, skin.Rarity?.Color, skin.ImageUrl);
+    public static ArtModel Art(CaseOdds odds) => new(odds.ImageKey, odds.SkinName, odds.RarityColor, odds.ImageUrl);
+    public static ArtModel Art(RecentDrop drop) => new(drop.ImageKey, drop.SkinName, drop.RarityColor, drop.ImageUrl);
 
     public static string Money(decimal amount) => amount.ToString("N2", Turkish);
     public static string Number(long value) => value.ToString("N0", Turkish);

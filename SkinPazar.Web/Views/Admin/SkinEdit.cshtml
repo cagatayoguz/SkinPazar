@@ -36,7 +36,15 @@
             </select>
         </div>
         <div class="field">
-            <label asp-for="ImageKey">Demo görseli</label>
+            <label asp-for="WeaponType">Silah modeli</label>
+            <input asp-for="WeaponType" maxlength="60" />
+        </div>
+        <div class="field">
+            <label asp-for="ImageUrl">Steam CDN görsel adresi</label>
+            <input asp-for="ImageUrl" type="url" maxlength="1024" />
+        </div>
+        <div class="field">
+            <label asp-for="ImageKey">Yerel yedek görsel</label>
             <select asp-for="ImageKey" required>
                 <option value="">Görsel seçin</option>
                 @foreach (var art in Ui.Images)

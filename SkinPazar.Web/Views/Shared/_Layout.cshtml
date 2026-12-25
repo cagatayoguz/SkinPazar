@@ -6,7 +6,7 @@
     var section = ViewContext.RouteData.Values["controller"] as string;
     string? Current(string controller) => section == controller ? "page" : null;
     var userId = Users.GetUserId(User);
-    var balance = userId is null ? 0 : await Account.GetBalanceAsync(userId);
+    var balance = ViewData["WalletBalance"] is decimal cached ? cached : userId is null ? 0 : await Account.GetBalanceAsync(userId);
     var reward = userId is null ? null : await Account.GetRewardStatusAsync(userId);
     var here = Context.Request.Path + Context.Request.QueryString;
 }
@@ -19,6 +19,8 @@
     <title>@ViewData["Title"] | Kasa</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23cab4ff'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11z' fill='%23201438'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cs2.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wallet.css" asp-append-version="true" />
     <script src="~/js/site.js" asp-append-version="true" defer></script>
 </head>
 <body>
@@ -58,9 +60,9 @@
                             <span aria-hidden="true">🔥</span> @reward.Streak gün
                         </span>
                     }
-                    <a asp-controller="History" asp-action="Index" class="wallet" aria-label="Sanal bakiye @Ui.Money(balance) KP">
+                    <a asp-controller="Wallet" asp-action="Index" class="wallet" aria-label="Sanal bakiye @Ui.Money(balance) KP">
                         <span class="coin" aria-hidden="true">K</span>
-                        <span><small>Sanal bakiye</small><strong>@Ui.Money(balance) <abbr title="Kasa Puanı">KP</abbr></strong></span>
+                        <span><small>Cüzdan · KP yükle</small><strong>@Ui.Money(balance) <abbr title="Kasa Puanı">KP</abbr></strong></span>
                     </a>
                     <form asp-controller="Account" asp-action="Logout" method="post">
                         <button class="button subtle" type="submit">Çıkış yap</button>
@@ -85,6 +87,7 @@
         }
         @RenderBody()
     </main>
+    <partial name="_ConfirmDialog" />
     <footer class="site-footer shell">
         <span>Kasa · BMT-311 Veritabanı Yönetim Sistemleri · PostgreSQL</span>
         <span>KP · Kasa Puanı (sanal bakiye) · Gerçek para kullanılmaz</span>

@@ -1,4 +1,14 @@
 @model ArtModel
-<div class="item-art art-@Model.ImageKey" role="img" aria-label="@Model.Name" style="--rarity: @(Model.Color ?? "#cab4ff")">
-    <div class="art-sprite" aria-hidden="true"></div>
-</div>
+@if (Model.ImageUrl is { } imageUrl)
+{
+    <div class="item-art item-art-cs2" style="--grade: @(Model.Color ?? "#819395")">
+        <img src="@imageUrl" alt="@Model.Name" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-cs2-image />
+        <span class="art-unavailable" hidden>Görsel yüklenemedi</span>
+    </div>
+}
+else
+{
+    <div class="item-art art-@Model.ImageKey" role="img" aria-label="@Model.Name" style="--rarity: @(Model.Color ?? "#cab4ff")">
+        <div class="art-sprite" aria-hidden="true"></div>
+    </div>
+}

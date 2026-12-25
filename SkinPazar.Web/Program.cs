@@ -27,7 +27,7 @@ builder.Services.AddIdentity<AppUser, IdentityRole>(options =>
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    options.Cookie.Name = "SkinPazar.Identity";
+    options.Cookie.Name = "SkinPazar.Integration.Identity";
     options.LoginPath = "/hesap/giris";
     options.AccessDeniedPath = "/hesap/erisilemez";
 });
@@ -43,6 +43,7 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<MarketService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<CaseService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<ManagementService>();

@@ -22,6 +22,9 @@ public sealed class MarketDbContext(DbContextOptions<MarketDbContext> options) :
     public DbSet<CaseContent> CaseContents => Set<CaseContent>();
     public DbSet<CaseOpening> CaseOpenings => Set<CaseOpening>();
     public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<TopUpPackage> TopUpPackages => Set<TopUpPackage>();
+    public DbSet<DemoCard> DemoCards => Set<DemoCard>();
+    public DbSet<WalletTopUp> WalletTopUps => Set<WalletTopUp>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -52,6 +55,13 @@ public sealed class MarketDbContext(DbContextOptions<MarketDbContext> options) :
         Map<CaseContent>(builder, "kasa_icerikleri");
         Map<CaseOpening>(builder, "kasa_acilislari");
         Map<Favorite>(builder, "favoriler");
+        Map<TopUpPackage>(builder, "top_up_packages");
+        Map<DemoCard>(builder, "demo_cards");
+        Map<WalletTopUp>(builder, "wallet_top_ups");
+        builder.Entity<TopUpPackage>().HasKey(package => package.Amount);
+        builder.Entity<DemoCard>().HasKey(card => card.Code);
+        builder.Entity<WalletTopUp>().HasKey(topUp => topUp.RequestId);
+        builder.Entity<WalletTopUp>().HasOne(topUp => topUp.Card).WithMany().HasForeignKey(topUp => topUp.CardCode);
 
         builder.Entity<Wallet>().HasKey(w => w.UserId);
         builder.Entity<WearCondition>().HasKey(c => c.Code);

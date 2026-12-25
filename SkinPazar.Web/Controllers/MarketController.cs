@@ -6,7 +6,7 @@ using SkinPazar.Web.Services;
 
 namespace SkinPazar.Web.Controllers;
 
-public sealed class MarketController(MarketService market, UserManager<AppUser> users) : Controller
+public sealed class MarketController(MarketService market, UserManager<AppUser> users, AccountService account) : Controller
 {
     [HttpGet("/"), HttpGet("/pazar")]
     public async Task<IActionResult> Index([Bind(Prefix = "Filter")] MarketFilter filter)
@@ -16,13 +16,19 @@ public sealed class MarketController(MarketService market, UserManager<AppUser> 
         if (filter.MinWear > filter.MaxWear)
             ModelState.AddModelError("", "Minimum float maksimum floattan büyük olamaz.");
 
-        return View(await market.BrowseAsync(filter, ModelState.IsValid, users.GetUserId(User)));
+        var userId = users.GetUserId(User);
+        if (userId is not null)
+            ViewData["WalletBalance"] = await account.GetBalanceAsync(userId);
+        return View(await market.BrowseAsync(filter, ModelState.IsValid, userId));
     }
 
     [HttpGet("/skin/{id:int}")]
     public async Task<IActionResult> Skin(int id)
     {
-        var page = await market.SkinAsync(id, users.GetUserId(User));
+        var userId = users.GetUserId(User);
+        if (userId is not null)
+            ViewData["WalletBalance"] = await account.GetBalanceAsync(userId);
+        var page = await market.SkinAsync(id, userId);
         return page is null ? NotFound() : View(page);
     }
 

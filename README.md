@@ -1,6 +1,8 @@
 # Oyun İçi Dijital Eşya (Skin) Pazar ve Takas Sistemi
 
-Kasa, BMT-311 Veritabanı Yönetim Sistemleri dersi için geliştirilmiş bir ASP.NET Core MVC ve PostgreSQL uygulamasıdır. Pazar, envanter, birebir takas, işlem geçmişi ve yönetim ekranları Türkçedir. KP (Kasa Puanı) sanal bakiye birimidir. Skin adları kurgusaldır ve görseller uygulama içinde yerel olarak sunulur.
+`gercek-cs2-entegrasyonu` dalı, main özelliklerine 60 gerçek CS2 skini, silah modeli filtresi, Steam CDN görselleri ve demo cüzdan ekler. Cüzdan sağ üstten açılır. İlanları onaylamadan önce fiyatı ve kalan bakiyeyi görebilirsiniz. Bu dal [localhost:5198](http://localhost:5198) adresinde çalışır. Mevcut `skin_pazar` şemasına beşinci migration eklenir ve gerçek skinler demo kurulumunda mevcut kataloğa eklenir. [ByMykel katalog kaynağı](https://github.com/ByMykel/CSGO-API/blob/602ed76f05be284b52cdad6cc927c2c38d52a99c/public/api/en/skins.json)
+
+Kasa, BMT-311 Veritabanı Yönetim Sistemleri dersi için geliştirilmiş bir ASP.NET Core MVC ve PostgreSQL uygulamasıdır. Pazar, envanter, birebir takas, işlem geçmişi ve yönetim ekranları Türkçedir. KP (Kasa Puanı) sanal bakiye birimidir. Kurgusal demo skinlerinin görselleri uygulama içinde, CS2 görselleri Steam CDN üzerinden sunulur.
 
 Kasa kendi veri modelini ve `skin_pazar` PostgreSQL şemasını kullanır. Şema dört sürümlü migration ile kurulur: `001_initial.sql` temel pazar ve takası, `002_kasa_ve_raporlar.sql` kasa açma, nadirlik, aşınma durumları, günlük ödül, favoriler, denetim kaydı ve raporlama view'larını ekler, `003_turkce_tablo_adlari.sql` tüm tabloları verileri koruyarak Türkçe adlarına taşır, `004_crud_ve_raporlar.sql` procedure/fonksiyon/view adlarını Türkçeleştirir ve kategori, skin, kasa ve kullanıcı CRUD procedure'leri ile parametreli rapor fonksiyonlarını ekler.
 
