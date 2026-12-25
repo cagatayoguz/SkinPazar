@@ -29,7 +29,11 @@ public sealed class MarketController(MarketService market, UserManager<AppUser> 
         if (userId is not null)
             ViewData["WalletBalance"] = await account.GetBalanceAsync(userId);
         var page = await market.SkinAsync(id, userId);
-        return page is null ? NotFound() : View(page);
+        if (page is not null)
+            return View(page);
+        if (await market.ResolveLegacySkinAsync(id) is { } replacementId)
+            return RedirectToAction(nameof(Skin), new { id = replacementId });
+        return NotFound();
     }
 
     [Authorize, HttpPost("/pazar/{id:int}/satin-al")]

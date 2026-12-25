@@ -8,7 +8,8 @@
 }
 else
 {
-    <div class="item-art art-@Model.ImageKey" role="img" aria-label="@Model.Name" style="--rarity: @(Model.Color ?? "#cab4ff")">
+    var imageKey = Ui.Images.ContainsKey(Model.ImageKey) ? Model.ImageKey : "violet";
+    <div class="item-art art-@imageKey" role="img" aria-label="@Model.Name" style="--rarity: @(Model.Color ?? "#cab4ff")">
         <div class="art-sprite" aria-hidden="true"></div>
     </div>
 }

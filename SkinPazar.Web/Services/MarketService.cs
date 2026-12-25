@@ -65,6 +65,11 @@ public sealed class MarketService(MarketDbContext db)
         return new(filter, await sorted.ThenBy(l => l.Id).ToListAsync(), categories, rarities, favorites, summary, weapons);
     }
 
+    public Task<int?> ResolveLegacySkinAsync(int skinId) => db.Database.SqlQuery<int?>($"""
+        SELECT yeni_skin_id AS "Value"
+        FROM skin_pazar.cs2_demo_eslemeleri WHERE eski_skin_id = {skinId}
+        """).SingleOrDefaultAsync();
+
     public async Task<SkinPage?> SkinAsync(int skinId, string? userId)
     {
         var skin = await db.Skins.AsNoTracking().Include(s => s.Category).Include(s => s.Rarity)

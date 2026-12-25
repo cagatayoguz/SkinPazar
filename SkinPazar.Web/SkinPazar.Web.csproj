@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Database/003_turkce_tablo_adlari.sql" />
     <EmbeddedResource Include="Database/004_crud_ve_raporlar.sql" />
     <EmbeddedResource Include="Database/005_cs2_ve_cuzdan.sql" />
+    <EmbeddedResource Include="Database/006_cs2_demo_esleme.sql" />
     <EmbeddedResource Include="Database/cs2-skins.json" LogicalName="SkinPazar.Web.Database.Cs2Skins.json" />
   </ItemGroup>
 </Project>

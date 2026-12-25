@@ -19,7 +19,8 @@ public sealed class DatabaseSetup(
         (2, "002_kasa_ve_raporlar.sql"),
         (3, "003_turkce_tablo_adlari.sql"),
         (4, "004_crud_ve_raporlar.sql"),
-        (5, "005_cs2_ve_cuzdan.sql")
+        (5, "005_cs2_ve_cuzdan.sql"),
+        (6, "006_cs2_demo_esleme.sql")
     ];
 
     public async Task InitializeAsync(bool seedDemo)
@@ -44,6 +45,12 @@ public sealed class DatabaseSetup(
                     await SeedCasesAsync();
                 if (!await SeedDoneAsync(3))
                     await SeedCs2Async();
+            }
+
+            if (await SeedDoneAsync(3) && !await SeedDoneAsync(4))
+            {
+                await db.Database.ExecuteSqlRawAsync("CALL skin_pazar.cs2_demo_skinlerini_tasi()");
+                await db.Database.ExecuteSqlRawAsync("INSERT INTO skin_pazar.demo_verisi (id) VALUES (4)");
             }
 
             await transaction.CommitAsync();
