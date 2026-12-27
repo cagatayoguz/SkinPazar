@@ -10,12 +10,15 @@ public sealed class MarketService(MarketDbContext db)
     public async Task<MarketPage> BrowseAsync(MarketFilter filter, bool valid, string? userId)
     {
         var categories = await db.Categories.AsNoTracking().OrderBy(c => c.Name).ToListAsync();
+        var weapons = await db.Skins.Where(skin => skin.WeaponType != null &&
+                (!filter.CategoryId.HasValue || skin.CategoryId == filter.CategoryId))
+            .Select(skin => skin.WeaponType!).Distinct().OrderBy(name => name).ToListAsync();
         var rarities = await db.Rarities.AsNoTracking().OrderBy(r => r.SortOrder).ToListAsync();
         var favorites = userId is null ? new HashSet<int>()
             : (await db.Favorites.Where(f => f.UserId == userId).Select(f => f.SkinId).ToListAsync()).ToHashSet();
         var summary = await SummaryAsync(db);
         if (!valid)
-            return new(filter, [], categories, rarities, favorites, summary);
+            return new(filter, [], categories, rarities, favorites, summary, weapons);
 
         var query = db.Listings.AsNoTracking()
             .Include(l => l.Item).ThenInclude(i => i.Skin).ThenInclude(s => s.Category)
@@ -29,6 +32,8 @@ public sealed class MarketService(MarketDbContext db)
         }
         if (filter.CategoryId.HasValue)
             query = query.Where(l => l.Item.Skin.CategoryId == filter.CategoryId);
+        if (!string.IsNullOrWhiteSpace(filter.WeaponType))
+            query = query.Where(listing => listing.Item.Skin.WeaponType == filter.WeaponType);
         if (filter.RarityId.HasValue)
             query = query.Where(l => l.Item.Skin.RarityId == filter.RarityId);
         if (Ui.Conditions.FirstOrDefault(c => c.Code == filter.Condition) is { } condition)
@@ -57,8 +62,13 @@ public sealed class MarketService(MarketDbContext db)
             "rarity-desc" => query.OrderByDescending(l => l.Item.Skin.Rarity.SortOrder),
             _ => query.OrderByDescending(l => l.CreatedAt)
         };
-        return new(filter, await sorted.ThenBy(l => l.Id).ToListAsync(), categories, rarities, favorites, summary);
+        return new(filter, await sorted.ThenBy(l => l.Id).ToListAsync(), categories, rarities, favorites, summary, weapons);
     }
+
+    public Task<int?> ResolveLegacySkinAsync(int skinId) => db.Database.SqlQuery<int?>($"""
+        SELECT yeni_skin_id AS "Value"
+        FROM skin_pazar.cs2_demo_eslemeleri WHERE eski_skin_id = {skinId}
+        """).SingleOrDefaultAsync();
 
     public async Task<SkinPage?> SkinAsync(int skinId, string? userId)
     {
@@ -178,6 +188,9 @@ public sealed class MarketService(MarketDbContext db)
 
     private static readonly IReadOnlyDictionary<string, string> Messages = new Dictionary<string, string>
     {
+        ["top_up_invalid_selection"] = "Geçerli bir KP paketi ve demo kartı seçin.",
+        ["top_up_request_conflict"] = "Bu yükleme isteği daha önce kullanıldı.",
+        ["top_up_balance_limit"] = "Bu paketin yüklenmesi bakiye sınırını aşar.",
         ["invalid_price"] = "Fiyat 0,01 ile 9.999.999.999,99 KP arasında olmalı ve en fazla iki ondalık basamak içermeli.",
         ["item_not_owned"] = "Bu eşya envanterinizde bulunmuyor.",
         ["item_listed"] = "Eşya ilanda. Bu işlem için önce ilanı kaldırın.",

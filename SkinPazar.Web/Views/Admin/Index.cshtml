@@ -131,7 +131,7 @@
                                 <td><strong><a asp-controller="Market" asp-action="Skin" asp-route-id="@skin.Id" class="card-title-link">@skin.Name</a></strong></td>
                                 <td>@skin.Category.Name</td>
                                 <td><partial name="_Rarity" model="skin.Rarity" /></td>
-                                <td>@Ui.Images[skin.ImageKey]</td>
+                                <td>@(skin.ImageUrl is not null ? "Steam CDN" : Ui.Images.GetValueOrDefault(skin.ImageKey, "Yerel görsel"))</td>
                                 <td><div class="actions">
                                     <a asp-action="SkinEdit" asp-route-id="@skin.Id" class="button secondary">Düzenle</a>
                                     <form asp-action="DeleteSkin" asp-route-id="@skin.Id" method="post"

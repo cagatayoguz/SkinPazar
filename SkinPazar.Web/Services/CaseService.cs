@@ -46,7 +46,7 @@ public sealed class CaseService(MarketDbContext db)
         var skin = opening.Item.Skin;
         var winner = odds.FirstOrDefault(o => o.SkinId == skin.Id) ?? new CaseOdds
         {
-            SkinId = skin.Id, SkinName = skin.Name, ImageKey = skin.ImageKey,
+            SkinId = skin.Id, SkinName = skin.Name, ImageKey = skin.ImageKey, ImageUrl = skin.ImageUrl,
             RarityName = skin.Rarity.Name, RarityColor = skin.Rarity.Color
         };
         IReadOnlyList<CaseOdds> pool = odds.Count > 0 ? odds : new[] { winner };
@@ -72,9 +72,10 @@ public sealed class CaseService(MarketDbContext db)
     internal static async Task<IReadOnlyList<CaseOdds>> OddsAsync(MarketDbContext db, int caseId = 0, int skinId = 0) =>
         await db.Database.SqlQuery<CaseOdds>($"""
             SELECT case_id AS "CaseId", case_name AS "CaseName", skin_id AS "SkinId", skin_name AS "SkinName",
-                   image_key AS "ImageKey", rarity_name AS "RarityName", rarity_color AS "RarityColor",
+                   odds.image_key AS "ImageKey", s.image_url AS "ImageUrl", rarity_name AS "RarityName", rarity_color AS "RarityColor",
                    rarity_order AS "RarityOrder", weight AS "Weight", chance_percent AS "ChancePercent"
-            FROM skin_pazar.v_kasa_olasiliklari
+            FROM skin_pazar.v_kasa_olasiliklari AS odds
+            JOIN skin_pazar.skinler AS s ON s.id = odds.skin_id
             WHERE ({caseId} = 0 OR case_id = {caseId}) AND ({skinId} = 0 OR skin_id = {skinId})
             ORDER BY case_id, rarity_order DESC, chance_percent, skin_name
             """).ToListAsync();
@@ -82,7 +83,7 @@ public sealed class CaseService(MarketDbContext db)
     private async Task<IReadOnlyList<RecentDrop>> RecentAsync(int caseId) =>
         await db.Database.SqlQuery<RecentDrop>($"""
             SELECT o.id AS "Id", u."DisplayName" AS "UserName", c.name AS "CaseName", s.name AS "SkinName",
-                   s.image_key AS "ImageKey", r.color AS "RarityColor", i.wear AS "Wear", o.created_at AS "CreatedAt"
+                   s.image_key AS "ImageKey", s.image_url AS "ImageUrl", r.color AS "RarityColor", i.wear AS "Wear", o.created_at AS "CreatedAt"
             FROM skin_pazar.kasa_acilislari AS o
             JOIN skin_pazar.kullanicilar AS u ON u."Id" = o.user_id
             JOIN skin_pazar.kasalar AS c ON c.id = o.case_id

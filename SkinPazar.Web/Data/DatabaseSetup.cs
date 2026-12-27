@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -17,7 +18,9 @@ public sealed class DatabaseSetup(
         (1, "001_initial.sql"),
         (2, "002_kasa_ve_raporlar.sql"),
         (3, "003_turkce_tablo_adlari.sql"),
-        (4, "004_crud_ve_raporlar.sql")
+        (4, "004_crud_ve_raporlar.sql"),
+        (5, "005_cs2_ve_cuzdan.sql"),
+        (6, "006_cs2_demo_esleme.sql")
     ];
 
     public async Task InitializeAsync(bool seedDemo)
@@ -40,6 +43,14 @@ public sealed class DatabaseSetup(
                     await SeedDemoAsync();
                 if (!await SeedDoneAsync(2))
                     await SeedCasesAsync();
+                if (!await SeedDoneAsync(3))
+                    await SeedCs2Async();
+            }
+
+            if (await SeedDoneAsync(3) && !await SeedDoneAsync(4))
+            {
+                await db.Database.ExecuteSqlRawAsync("CALL skin_pazar.cs2_demo_skinlerini_tasi()");
+                await db.Database.ExecuteSqlRawAsync("INSERT INTO skin_pazar.demo_verisi (id) VALUES (4)");
             }
 
             await transaction.CommitAsync();
@@ -167,6 +178,59 @@ public sealed class DatabaseSetup(
             INSERT INTO skin_pazar.demo_verisi (id) VALUES (2);
             """);
     }
+
+    private async Task SeedCs2Async()
+    {
+        await using var source = typeof(DatabaseSetup).Assembly.GetManifestResourceStream("SkinPazar.Web.Database.Cs2Skins.json")
+            ?? throw new InvalidOperationException("CS2 kataloğu bulunamadı.");
+        var rows = await JsonSerializer.DeserializeAsync<Cs2Seed[]>(source, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            ?? throw new InvalidOperationException("CS2 kataloğu okunamadı.");
+        var categories = (await db.Categories.ToListAsync()).ToDictionary(category => category.Name, StringComparer.OrdinalIgnoreCase);
+        var rarities = await db.Rarities.ToDictionaryAsync(rarity => rarity.Name);
+        var skins = await db.Skins.ToDictionaryAsync(skin => skin.Name, StringComparer.OrdinalIgnoreCase);
+        var aylin = await users.FindByEmailAsync("aylin@demo.test") ?? throw new InvalidOperationException("Demo hesabı bulunamadı.");
+        var bora = await users.FindByEmailAsync("bora@demo.test") ?? throw new InvalidOperationException("Demo hesabı bulunamadı.");
+        var offers = new List<(InventoryItem Item, decimal Price)>();
+        for (var index = 0; index < rows.Length; index++)
+        {
+            var row = rows[index];
+            if (skins.ContainsKey(row.Name))
+                continue;
+            if (!categories.TryGetValue(row.Category, out var category))
+            {
+                category = new Category { Name = row.Category };
+                categories.Add(row.Category, category);
+            }
+            var rarity = row.Rarity switch
+            {
+                "Contraband" => "Kaçak",
+                "Extraordinary" => "Nadir Özel",
+                "Covert" => "Örtülü",
+                "Classified" => "Gizli",
+                "Restricted" => "Kısıtlı",
+                _ => "Askeri Sınıf"
+            };
+            var skin = new Skin
+            {
+                Name = row.Name, Category = category, Rarity = rarities[rarity],
+                ExternalId = row.SourceId, ImageUrl = row.ImageUrl,
+                WeaponType = row.Name.Split(" | ", 2)[0].TrimStart('★', ' '),
+                ImageKey = row.Category switch { "Bıçak" => "blade", "Eldiven" => "gauntlet", "Tabanca" => "tide", _ => "violet" }
+            };
+            var wear = decimal.Round(row.MinimumWear + (row.MaximumWear - row.MinimumWear) * ((2 + index * 7 % 15) / 20m), 6);
+            offers.Add((Item(skin, index % 2 == 0 ? aylin : bora, wear), row.Price));
+        }
+
+        db.InventoryItems.AddRange(offers.Select(offer => offer.Item));
+        await db.SaveChangesAsync();
+        foreach (var (item, price) in offers)
+            await db.Database.ExecuteSqlInterpolatedAsync($"CALL skin_pazar.ilan_olustur({item.Id}, {item.OwnerId}, {price})");
+
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO skin_pazar.demo_verisi (id) VALUES (3)");
+    }
+
+    private sealed record Cs2Seed(string SourceId, string Name, string Category, string Rarity,
+        string ImageUrl, decimal MinimumWear, decimal MaximumWear, decimal Price);
 
     private async Task<AppUser> CreateDemoUserAsync(string email, string displayName, string role)
     {

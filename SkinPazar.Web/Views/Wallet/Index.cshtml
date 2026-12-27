@@ -1,0 +1,94 @@
+@model WalletPage
+@{
+    ViewData["Title"] = "Cüzdan";
+    var selectedCard = Model.Cards.FirstOrDefault(card => card.Code == Model.Form.CardCode);
+}
+<div class="wallet-intro">
+    <div>
+        <h1>Cüzdan</h1>
+        <p class="muted">Kasa Puanı bakiyeni ve son yüklemelerini gör.</p>
+    </div>
+    <div class="wallet-balance panel">
+        <span class="balance-emblem" aria-hidden="true">K</span>
+        <div><span class="muted">Kullanılabilir bakiye</span><strong>@Ui.Money(Model.Balance) <small>KP</small></strong></div>
+    </div>
+</div>
+
+@if (Model.TopUpEnabled)
+{
+    <form asp-action="TopUp" method="post" data-top-up-form>
+        <input asp-for="Form.RequestId" type="hidden" />
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="wallet-layout">
+            <section class="panel section-panel wallet-choices" aria-labelledby="top-up-heading">
+                <div class="wallet-section-heading"><h2 id="top-up-heading">Bakiye yükle</h2><span>Demo ödeme</span></div>
+                <p class="muted">Bir KP paketi ve demo kartı seç. Bakiye anında cüzdanına eklenir.</p>
+                <fieldset>
+                    <legend>Paket</legend>
+                    <div class="package-grid">
+                        @foreach (var package in Model.Packages)
+                        {
+                            <label class="wallet-choice" for="pack-@package.Amount">
+                                <input asp-for="Form.Amount" id="pack-@package.Amount" type="radio"
+                                       value="@package.Amount" data-package-label="@Ui.Money(package.Amount)" required />
+                                <span><strong>@package.Amount.ToString("N0")</strong> <small>KP</small></span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Demo kartı</legend>
+                    <div class="demo-card-grid">
+                        @foreach (var card in Model.Cards)
+                        {
+                            <label class="wallet-choice demo-card demo-card-@card.Code" for="card-@card.Code">
+                                <input asp-for="Form.CardCode" id="card-@card.Code" type="radio"
+                                       value="@card.Code" data-card-label="@card.Name" required />
+                                <span class="demo-card-chip" aria-hidden="true"></span>
+                                <span><strong>@card.Name</strong><small>•••• @card.LastFour</small></span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+            </section>
+            <section class="panel section-panel load-summary" aria-labelledby="load-summary-heading">
+                <h2 id="load-summary-heading">Yükleme özeti</h2>
+                <dl class="purchase-ledger" aria-live="polite">
+                    <div><dt>Seçilen kart</dt><dd data-load-card>@(selectedCard?.Name ?? "Kart seçin")</dd></div>
+                    <div><dt>Yüklenecek tutar</dt><dd data-load-amount>@Ui.Money(Model.Form.Amount) KP</dd></div>
+                </dl>
+                <button class="button primary full-width" type="submit">Bakiyeyi yükle</button>
+                <p class="muted">Demo kartlarla yalnızca sanal KP yüklenir.</p>
+            </section>
+        </div>
+    </form>
+}
+
+<section class="panel section-panel top-up-history">
+    <div class="section-heading">
+        <h2>Son yüklemeler</h2>
+        <a asp-controller="History" asp-action="Index" class="text-link">Tüm bakiye hareketleri ↗</a>
+    </div>
+    @if (Model.RecentTopUps.Count == 0)
+    {
+        <p class="muted">Henüz bir yükleme yok.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Tarih</th><th>Demo kartı</th><th>Yüklenen</th></tr></thead>
+                <tbody>
+                    @foreach (var topUp in Model.RecentTopUps)
+                    {
+                        <tr>
+                            <td>@Ui.Date(topUp.CreatedAt)</td>
+                            <td>@topUp.Card.Name · •••• @topUp.Card.LastFour</td>
+                            <td class="positive">+@Ui.Money(topUp.Amount) KP</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

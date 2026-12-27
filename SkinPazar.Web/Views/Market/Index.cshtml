@@ -4,24 +4,42 @@
 @{
     ViewData["Title"] = "Skin Pazarı";
     var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var balance = ViewData["WalletBalance"] is decimal amount ? amount : 0m;
     var here = Context.Request.Path + Context.Request.QueryString;
     var summary = Model.Summary;
+    var featured = Model.Listings.FirstOrDefault(listing => listing.Item.Skin.Name == "AWP | Dragon Lore")
+        ?? Model.Listings.FirstOrDefault();
+    string? CurrentCategory(int? id) => Model.Filter.CategoryId == id ? "page" : null;
+    Dictionary<string, string> CategoryRoute(int? id)
+    {
+        var route = Context.Request.Query.Where(entry => entry.Key.StartsWith("Filter.", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(entry.Key, "Filter.WeaponType", StringComparison.OrdinalIgnoreCase) && entry.Value.Count == 1 && !string.Equals(entry.Key, "Filter.CategoryId", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(entry => entry.Key, entry => entry.Value.ToString());
+        if (id.HasValue)
+            route["Filter.CategoryId"] = id.Value.ToString(CultureInfo.InvariantCulture);
+        return route;
+    }
 }
-<section class="market-hero">
-    <div class="hero-copy">
-        <span class="eyebrow">Kasa · Skin Pazarı</span>
-        <h1>Koleksiyonunu<br />parlat.</h1>
-        <p>İlanları nadirlik, aşınma ve fiyata göre keşfet. Kasa aç, takas yap, serini büyüt.</p>
-        <div class="hero-actions">
-            <a class="button primary" href="#sonuclar">İlanları incele <span aria-hidden="true">↓</span></a>
-            <a class="button ghost" asp-controller="Cases" asp-action="Index">Kasa aç <span aria-hidden="true">🎁</span></a>
+<section class="catalog-banner">
+    <div class="catalog-intro">
+        <h1>CS2 Skin Pazarı</h1>
+        <p>Counter-Strike 2 skinlerini keşfet, Kasa Puanı ile koleksiyonuna ekle.</p>
+    </div>
+    @if (featured?.Item.Skin.ImageUrl is { } imageUrl)
+    {
+        <div class="catalog-feature">
+            <img src="@imageUrl" alt="" fetchpriority="high" referrerpolicy="no-referrer" data-cs2-image />
+            <div><span>Öne çıkan ilan</span><strong>@featured.Item.Skin.Name</strong></div>
         </div>
-    </div>
-    <div class="hero-visual art-violet" aria-hidden="true">
-        <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
-        <span class="orbit orbit-three"></span><span class="art-sprite"></span>
-    </div>
+    }
 </section>
+<nav class="category-nav" aria-label="Skin kategorileri">
+    <a asp-action="Index" asp-all-route-data="@CategoryRoute(null)" aria-current="@CurrentCategory(null)">Tüm ilanlar</a>
+    @foreach (var category in Model.Categories)
+    {
+        <a asp-action="Index" asp-all-route-data="@CategoryRoute(category.Id)" aria-current="@CurrentCategory(category.Id)">@category.Name</a>
+    }
+</nav>
 
 <dl class="stat-strip" aria-label="Pazar özeti">
     <div><dt>Aktif ilan</dt><dd data-count="@summary.ActiveListingCount">@Ui.Number(summary.ActiveListingCount)</dd></div>
@@ -51,6 +69,16 @@
                     @foreach (var category in Model.Categories)
                     {
                         <option value="@category.Id">@category.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label asp-for="Filter.WeaponType">Silah modeli</label>
+                <select asp-for="Filter.WeaponType">
+                    <option value="">Tüm modeller</option>
+                    @foreach (var weapon in Model.WeaponTypes)
+                    {
+                        <option value="@weapon">@weapon</option>
                     }
                 </select>
             </div>
@@ -170,7 +198,10 @@
                             else
                             {
                                 <form asp-action="Buy" asp-route-id="@listing.Id" method="post"
-                                      data-confirm="@($"{skin.Name} için {Ui.Money(listing.Price)} KP ödemeyi onaylıyor musunuz?")">
+                                      data-purchase data-item="@skin.Name" data-art="@skin.ImageUrl"
+                                      data-price="@Ui.Money(listing.Price)" data-balance="@Ui.Money(balance)"
+                                      data-remaining="@(balance >= listing.Price ? Ui.Money(balance - listing.Price) : null)"
+                                      data-shortfall="@(balance < listing.Price ? Ui.Money(listing.Price - balance) : null)">
                                     <input type="hidden" name="displayedPrice" value="@listing.Price.ToString(CultureInfo.InvariantCulture)" />
                                     <button type="submit" class="button market-action">Satın al <span aria-hidden="true">↗</span></button>
                                 </form>

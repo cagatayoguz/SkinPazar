@@ -5,6 +5,7 @@
     var skin = Model.Skin;
     ViewData["Title"] = skin.Name;
     var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var balance = ViewData["WalletBalance"] is decimal amount ? amount : 0m;
     var here = Context.Request.Path + Context.Request.QueryString;
     var stats = Model.Stats;
 
@@ -133,7 +134,10 @@
                         else
                         {
                             <form asp-action="Buy" asp-route-id="@listing.Id" method="post"
-                                  data-confirm="@($"{skin.Name} için {Ui.Money(listing.Price)} KP ödemeyi onaylıyor musunuz?")">
+                                  data-purchase data-item="@skin.Name" data-art="@skin.ImageUrl"
+                                      data-price="@Ui.Money(listing.Price)" data-balance="@Ui.Money(balance)"
+                                      data-remaining="@(balance >= listing.Price ? Ui.Money(balance - listing.Price) : null)"
+                                      data-shortfall="@(balance < listing.Price ? Ui.Money(listing.Price - balance) : null)">
                                 <input type="hidden" name="displayedPrice" value="@listing.Price.ToString(CultureInfo.InvariantCulture)" />
                                 <input type="hidden" name="returnUrl" value="@here" />
                                 <button type="submit" class="button market-action">Satın al <span aria-hidden="true">↗</span></button>

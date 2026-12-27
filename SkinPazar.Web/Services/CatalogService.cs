@@ -34,11 +34,8 @@ public sealed class CatalogService(MarketDbContext db, IHttpContextAccessor http
             return Task.FromResult<string?>("Geçerli bir demo görseli seçin.");
 
         int rarity = form.RarityId;
-        return skin is null
-            ? MarketService.ExecuteAsync(db,
-                $"CALL skin_pazar.skin_ekle({Actor}, {form.Name}, {form.CategoryId}, {rarity}, {form.ImageKey})")
-            : MarketService.ExecuteAsync(db,
-                $"CALL skin_pazar.skin_guncelle({Actor}, {skin.Id}, {form.Name}, {form.CategoryId}, {rarity}, {form.ImageKey})");
+        return MarketService.ExecuteAsync(db,
+            $"CALL skin_pazar.skin_cs2_kaydet({Actor}, {skin?.Id ?? 0}, {form.Name}, {form.CategoryId}, {rarity}, {form.ImageKey}, {form.ImageUrl}::text, {form.WeaponType}::text)");
     }
 
     public Task<string?> DeleteSkinAsync(Skin skin) =>

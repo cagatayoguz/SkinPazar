@@ -1,0 +1,29 @@
+<dialog class="confirm-dialog" id="kasa-onay" aria-labelledby="kasa-onay-baslik">
+    <div class="confirm-inner">
+        <div class="confirm-heading">
+            <h2 id="kasa-onay-baslik" data-confirm-title>İşlemi onayla</h2>
+            <button type="button" class="button subtle confirm-close" aria-label="Pencereyi kapat" data-confirm-cancel>×</button>
+        </div>
+        <p class="muted" data-confirm-message></p>
+        <div class="purchase-summary" data-purchase-summary hidden>
+            <div class="purchase-item">
+                <img alt="" referrerpolicy="no-referrer" data-confirm-art data-cs2-image hidden />
+                <div>
+                    <small class="muted">Satın alınacak skin</small>
+                    <strong data-confirm-item></strong>
+                </div>
+            </div>
+            <dl class="purchase-ledger">
+                <div><dt>Mevcut bakiye</dt><dd data-confirm-balance></dd></div>
+                <div><dt>İlan fiyatı</dt><dd data-confirm-price></dd></div>
+                <div data-remaining-line><dt>Kalan bakiye</dt><dd data-confirm-remaining></dd></div>
+            </dl>
+            <p class="purchase-shortfall" data-purchase-shortfall hidden></p>
+        </div>
+        <div class="confirm-actions">
+            <button type="button" class="button secondary" data-confirm-cancel autofocus>Vazgeç</button>
+            <button type="button" class="button primary" data-confirm-accept>Onayla</button>
+            <a asp-controller="Wallet" asp-action="Index" class="button primary" data-confirm-wallet hidden>Cüzdanı aç</a>
+        </div>
+    </div>
+</dialog>
